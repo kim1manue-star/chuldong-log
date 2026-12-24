@@ -1419,7 +1419,7 @@
           const fPrice = fuelPrices[slot.fuelType] || fuelPrices.gasoline;
           fuelExtra = Math.round(fPrice * 3);
           const fName = (FUEL_META.find(f => f.id === slot.fuelType) || FUEL_META[0]).label;
-          parts.push(`${fName} 3L ${won(fuelExtra)}`);
+          parts.push(`${fName} 3L ${won(fuelExtra)} (${won(fPrice)}/L)`);
         }
         if (slot.type === 'tow' && slot.selfDolly) {
           towExtra = 20000;
@@ -1754,11 +1754,12 @@
               const fg = document.createElement('div');
               fg.className = 'chip-group';
               FUEL_META.forEach(f => {
-                const p3 = Math.round((fuelPrices[f.id] || 0) * 3);
+                const perL = Number(fuelPrices[f.id]) || 0;
+                const p3 = Math.round(perL * 3);
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = 'chip band accent-amber' + (slot.fuelType === f.id ? ' selected' : '');
-                btn.innerHTML = `${f.label}<small>+${won(p3)}원</small>`;
+                btn.innerHTML = `${f.label}<small>+${won(p3)}원 (${won(perL)}원/L)</small>`;
                 btn.addEventListener('click', () => {
                   const latest = loadDay(currentDate);
                   latest.slots[idx].fuelType = f.id;
