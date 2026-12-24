@@ -383,9 +383,9 @@
     }
 
     .chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
-    .chip-group.types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .chip-group.types { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
     @media (min-width: 560px) {
-      .chip-group.types { grid-template-columns: repeat(5, 1fr); }
+      .chip-group.types { grid-template-columns: repeat(4, 1fr); }
     }
 
     .chip {
@@ -1058,7 +1058,6 @@
           <div class="table-row"><span>펑크</span><span class="val">17,100원</span></div>
           <div class="table-row"><span>구난견인</span><span class="val">39,000원</span></div>
           <div class="table-row"><span class="muted">셀프 / 돌리 추가</span><span class="val">+20,000원</span></div>
-          <div class="table-row"><span>출동전 취소 (할증 없음)</span><span class="val">0원</span></div>
           <div class="table-row"><span>출동후 취소 (할증 없음)</span><span class="val">3,000원</span></div>
           <div class="table-row"><span>현장 미조치 (할증 없음)</span><span class="val">7,000원</span></div>
           <div class="table-row"><span>평일(토 포함) 07:00~20:59</span><span class="val">+0원</span></div>
@@ -1097,7 +1096,6 @@
         { id: 'lock', label: '잠금', short: '잠금', base: 12500 },
         { id: 'tire', label: '펑크', short: '펑크', base: 17100 },
         { id: 'tow', label: '구난견인', short: '구난견인', base: 39000 },
-        { id: 'cancel_before', label: '출동전 취소', short: '출동전취소', base: 0, fixed: true },
         { id: 'cancel_after', label: '출동후 취소', short: '출동후취소', base: 3000, fixed: true },
         { id: 'unhandled', label: '현장 미조치', short: '현장미조치', base: 7000, fixed: true }
       ];
