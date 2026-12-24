@@ -366,7 +366,32 @@
       gap: 8px;
     }
 
-    .slot-num { font-size: 13px; font-weight: 800; color: var(--text); }
+    .slot-num {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--quiet);
+    }
+    .slot-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 34px;
+      height: 26px;
+      padding: 0 9px;
+      border-radius: 999px;
+      font-size: 15.5px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      background: var(--blue-soft);
+      color: var(--blue);
+    }
+    .slot.filled .slot-badge {
+      background: var(--blue);
+      color: #FFFFFF;
+    }
     .slot-right { display: flex; align-items: center; gap: 8px; }
     .slot-price { font-size: 19px; font-weight: 900; color: var(--money); letter-spacing: -0.02em; }
     .slot-price.empty { font-size: 12px; font-weight: 500; color: var(--faint); }
@@ -1690,7 +1715,7 @@
           const head = document.createElement('div');
           head.className = 'slot-head';
           head.innerHTML = `
-            <span class="slot-num">출동 #${idx + 1}</span>
+            <span class="slot-num">출동 <span class="slot-badge">#${idx + 1}</span></span>
             <div class="slot-right">
               <span class="slot-price${calc.filled ? '' : ' empty'}">${calc.filled ? won(calc.total) + '원' : '비어 있음'}</span>
               ${calc.filled ? `<button class="clear-btn" data-clear="${idx}" type="button">지우기</button>` : ''}
