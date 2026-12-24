@@ -1,6 +1,6 @@
 // 출동일지 서비스워커 — 항상 network-first (온라인일 때 최신 index.html 즉시 반영, 오프라인일 때만 캐시 fallback)
 // localStorage 앱 데이터는 전혀 건드리지 않는다.
-const CACHE = 'chuldong-log-v1';
+const CACHE = 'chuldong-log-v2';
 const CORE = [
   './',
   './index.html',
