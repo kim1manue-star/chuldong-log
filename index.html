@@ -385,7 +385,7 @@
     .chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip-group.types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
     @media (min-width: 560px) {
-      .chip-group.types { grid-template-columns: repeat(6, 1fr); }
+      .chip-group.types { grid-template-columns: repeat(5, 1fr); }
     }
 
     .chip {
@@ -1018,7 +1018,7 @@
         <a class="btn secondary" id="download-csv-btn" href="#" download="tow-settlement.csv">CSV 저장</a>
       </div>
       <div class="card hidden" id="summary-text-card" style="margin-top: 10px;">
-        <div class="slots-sub" style="margin-bottom: 8px;">길게 눌러서 복사해 써</div>
+        <div class="slots-sub" style="margin-bottom: 8px;">길게 눌러서 복사해 주세요.</div>
         <textarea class="field" id="summary-textarea" readonly rows="12" style="resize: vertical; font-size: 13px; line-height: 1.5;"></textarea>
       </div>
     </section>
@@ -1034,7 +1034,7 @@
           <button class="btn secondary" id="reset-fuel-btn" type="button">기본 평균가</button>
         </div>
         <div class="btn-row" style="margin-top: 8px;">
-          <a class="btn secondary" href="prompt:오피넷 최신 평균 유가를 확인해서 출동 정산표 유가 설정을 업데이트해 줘.">최신 오피넷 유가 반영 요청</a>
+          <a class="btn secondary" href="prompt:오피넷 최신 평균 유가를 확인해서 출동 정산표 유가 설정을 업데이트해 주세요.">최신 오피넷 유가 반영 요청</a>
         </div>
       </div>
 
@@ -1046,7 +1046,7 @@
           <button class="chip band" data-rule="0" type="button">할증 없음<small>+0원</small></button>
         </div>
         <div class="note-box" style="margin-top: 10px;">
-          평일 00:00~04:00(+11,000원)과 07:00~20:59(+0원) 사이의 04:01~06:59 구간을 기본 심야(+11,000원)로 잡았어. 실제 기준이 다르면 위에서 바로 바꿀 수 있어.
+          평일 00:00~04:00(+11,000원)과 07:00~20:59(+0원) 사이의 04:01~06:59 구간은 기본 심야(+11,000원)로 설정되어 있습니다. 실제 기준이 다르면 위에서 바로 변경하실 수 있습니다.
         </div>
       </div>
 
@@ -1058,6 +1058,9 @@
           <div class="table-row"><span>펑크</span><span class="val">17,100원</span></div>
           <div class="table-row"><span>구난견인</span><span class="val">39,000원</span></div>
           <div class="table-row"><span class="muted">셀프 / 돌리 추가</span><span class="val">+20,000원</span></div>
+          <div class="table-row"><span>출동전 취소 (할증 없음)</span><span class="val">0원</span></div>
+          <div class="table-row"><span>출동후 취소 (할증 없음)</span><span class="val">3,000원</span></div>
+          <div class="table-row"><span>현장 미조치 (할증 없음)</span><span class="val">7,000원</span></div>
           <div class="table-row"><span>평일(토 포함) 07:00~20:59</span><span class="val">+0원</span></div>
           <div class="table-row"><span>평일(토 포함) 21:00~23:59</span><span class="val">+5,500원</span></div>
           <div class="table-row"><span>평일(토 포함) 00:00~04:00</span><span class="val">+11,000원</span></div>
@@ -1093,7 +1096,10 @@
         { id: 'fuel', label: '급유', short: '급유', base: 12500 },
         { id: 'lock', label: '잠금', short: '잠금', base: 12500 },
         { id: 'tire', label: '펑크', short: '펑크', base: 17100 },
-        { id: 'tow', label: '구난견인', short: '구난견인', base: 39000 }
+        { id: 'tow', label: '구난견인', short: '구난견인', base: 39000 },
+        { id: 'cancel_before', label: '출동전 취소', short: '출동전취소', base: 0, fixed: true },
+        { id: 'cancel_after', label: '출동후 취소', short: '출동후취소', base: 3000, fixed: true },
+        { id: 'unhandled', label: '현장 미조치', short: '현장미조치', base: 7000, fixed: true }
       ];
       const TYPE_MAP = Object.fromEntries(TYPES.map(t => [t.id, t]));
 
@@ -1377,19 +1383,25 @@
 
       function calcSlot(slot, isHoliday, fuelPrices) {
         if (!slot.type || !TYPE_MAP[slot.type]) {
-          return { filled: false, base: 0, timeExtra: 0, fuelExtra: 0, towExtra: 0, surcharge: 0, total: 0, bandKey: '', bandLabel: '', parts: [] };
+          return { filled: false, fixed: false, base: 0, timeExtra: 0, fuelExtra: 0, towExtra: 0, surcharge: 0, total: 0, bandKey: '', bandLabel: '', parts: [] };
         }
-        const base = TYPE_MAP[slot.type].base;
+        const tMeta = TYPE_MAP[slot.type];
+        const base = tMeta.base;
         let bandKey = slot.band;
         if (slot.exactTime) {
           const detected = bandFromExactTime(slot.exactTime, isHoliday);
           if (detected) bandKey = detected;
         }
         const tInfo = getTimeExtraForBand(bandKey, isHoliday);
-        const timeExtra = tInfo.extra;
         const bandLabel = tInfo.label;
         bandKey = tInfo.key;
 
+        if (tMeta.fixed) {
+          const parts = [base === 0 ? '정액 0원 (할증 없음)' : `정액 ${won(base)}원 (할증 없음)`];
+          return { filled: true, fixed: true, base, timeExtra: 0, fuelExtra: 0, towExtra: 0, surcharge: 0, total: base, bandKey, bandLabel: '할증 없음(고정)', parts };
+        }
+
+        const timeExtra = tInfo.extra;
         let fuelExtra = 0;
         let towExtra = 0;
         const parts = [`기본 ${won(base)}`];
@@ -1407,7 +1419,7 @@
         parts.push(timeExtra > 0 ? `${bandLabel} ${won(timeExtra)}` : bandLabel);
 
         const surcharge = timeExtra + fuelExtra + towExtra;
-        return { filled: true, base, timeExtra, fuelExtra, towExtra, surcharge, total: base + surcharge, bandKey, bandLabel, parts };
+        return { filled: true, fixed: false, base, timeExtra, fuelExtra, towExtra, surcharge, total: base + surcharge, bandKey, bandLabel, parts };
       }
 
       function getSavedMonths() {
@@ -1599,7 +1611,7 @@
           });
           group.appendChild(autoBtn);
         } else {
-          labelEl.textContent = '과거·다른 날 입력 — 시간대를 골라 눌러';
+          labelEl.textContent = '과거·다른 날 입력 — 시간대를 선택해 주세요';
           modeBadge.textContent = '수동 선택 모드';
           modeBadge.className = 'badge amber';
         }
@@ -1685,7 +1697,7 @@
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'chip' + (slot.type === t.id ? ' selected' : '');
-            const shownPrice = t.base + previewExtra;
+            const shownPrice = t.fixed ? t.base : (t.base + previewExtra);
             const suffix = t.id === 'fuel' ? '+' : '';
             btn.innerHTML = `${t.short}<small>${won(shownPrice)}${suffix}</small>`;
             btn.addEventListener('click', () => {
@@ -1705,24 +1717,26 @@
           card.appendChild(typeRow);
 
           if (calc.filled) {
-            const bandRow = document.createElement('div');
-            bandRow.className = 'chip-group';
-            bands.forEach(b => {
-              const active = (calc.bandKey === b.id) || (b.id === 'dawn' && calc.bandKey === 'dawn_gap');
-              const btn = document.createElement('button');
-              btn.type = 'button';
-              btn.className = 'chip band' + (active ? ' selected' : '');
-              btn.innerHTML = `${b.label}<small>${b.sub}</small>`;
-              btn.addEventListener('click', () => {
-                const latest = loadDay(currentDate);
-                latest.slots[idx].band = b.id;
-                latest.slots[idx].exactTime = '';
-                saveDay(currentDate, latest);
-                renderDaily();
+            if (!calc.fixed) {
+              const bandRow = document.createElement('div');
+              bandRow.className = 'chip-group';
+              bands.forEach(b => {
+                const active = (calc.bandKey === b.id) || (b.id === 'dawn' && calc.bandKey === 'dawn_gap');
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'chip band' + (active ? ' selected' : '');
+                btn.innerHTML = `${b.label}<small>${b.sub}</small>`;
+                btn.addEventListener('click', () => {
+                  const latest = loadDay(currentDate);
+                  latest.slots[idx].band = b.id;
+                  latest.slots[idx].exactTime = '';
+                  saveDay(currentDate, latest);
+                  renderDaily();
+                });
+                bandRow.appendChild(btn);
               });
-              bandRow.appendChild(btn);
-            });
-            card.appendChild(bandRow);
+              card.appendChild(bandRow);
+            }
 
             if (slot.type === 'fuel') {
               const extra = document.createElement('div');
@@ -1965,7 +1979,7 @@
         // 이달 주유 내역
         const fuelList = document.getElementById('exp-fuel-list');
         if (md.fuelLogs.length === 0) {
-          fuelList.innerHTML = `<div class="empty-state">이달 주유 기록이 없어. 입력 탭에서 넣으면 자동으로 모여.</div>`;
+          fuelList.innerHTML = `<div class="empty-state">이달 주유 기록이 없습니다. 입력 탭에서 등록하면 자동으로 모입니다.</div>`;
         } else {
           fuelList.innerHTML = '';
           md.fuelLogs.forEach(item => {
@@ -1992,7 +2006,7 @@
         // 이달 정비·수리 내역
         const maintList = document.getElementById('exp-maint-list');
         if (md.maintItems.length === 0) {
-          maintList.innerHTML = `<div class="empty-state">이달 정비·수리 내역이 없어.</div>`;
+          maintList.innerHTML = `<div class="empty-state">이달 정비·수리 내역이 없습니다.</div>`;
         } else {
           maintList.innerHTML = '';
           md.maintItems.forEach(item => {
@@ -2021,7 +2035,7 @@
             delBtn.addEventListener('click', () => {
               const all = getMaintItems().filter(x => x.id !== item.id);
               saveMaintItems(all);
-              showToast('내역 삭제됨');
+              showToast('내역을 삭제했습니다.');
               renderExpense();
             });
             right.appendChild(amtSpan);
@@ -2065,7 +2079,7 @@
 
         const daysListEl = document.getElementById('month-days-list');
         if (md.days.length === 0) {
-          daysListEl.innerHTML = `<div class="empty-state">아직 이 달에 기록된 출동이 없어.</div>`;
+          daysListEl.innerHTML = `<div class="empty-state">아직 이 달에 기록된 출동이 없습니다.</div>`;
         } else {
           daysListEl.innerHTML = '';
           md.days.forEach(item => {
@@ -2106,7 +2120,7 @@
         const rows = allMonths.map(ym => ({ ym, data: gatherMonthData(ym) }))
           .filter(x => x.data.totalCount > 0 || x.data.totalExpense > 0 || x.ym === currentMonth);
         if (rows.length === 0) {
-          savedEl.innerHTML = `<div class="empty-state">아직 저장된 달이 없어.</div>`;
+          savedEl.innerHTML = `<div class="empty-state">아직 저장된 달이 없습니다.</div>`;
         } else {
           savedEl.innerHTML = '';
           rows.forEach(({ ym, data }) => {
@@ -2151,7 +2165,7 @@
         });
 
         document.getElementById('fuel-updated-note').textContent =
-          `기준일: ${fuel.updated} (초기값은 오피넷 전국 주유소 평균 판매가). 급유 건에는 입력한 리터당 가격 × 3L 금액을 반올림해 할증으로 더해.`;
+          `기준일: ${fuel.updated} (초기값은 오피넷 전국 주유소 평균 판매가입니다). 급유 건에는 입력하신 리터당 가격 × 3L 금액을 반올림하여 할증으로 더합니다.`;
 
         const curRule = String(getDawnRule());
         document.querySelectorAll('#dawn-rule-group .chip').forEach(btn => {
@@ -2214,7 +2228,7 @@
         const overrides = getHolidayOverrides();
         overrides[currentDate] = !info.isHoliday;
         writeJSON(HOLIDAY_OVERRIDE_KEY, overrides);
-        showToast(!info.isHoliday ? '휴일로 전환했어' : '평일로 전환했어');
+        showToast(!info.isHoliday ? '휴일로 전환되었습니다.' : '평일로 전환되었습니다.');
         renderDaily();
       });
 
@@ -2232,7 +2246,7 @@
       document.getElementById('day-fuel-clear').addEventListener('click', () => {
         saveFuelLog(currentDate, 0, '');
         renderDailyFuelCard();
-        showToast('오늘 주유 기록 지움');
+        showToast('오늘 주유 기록을 삭제했습니다.');
       });
       document.querySelectorAll('[data-fuel-add]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -2242,7 +2256,7 @@
           const memo = document.getElementById('day-fuel-memo').value;
           saveFuelLog(currentDate, next, memo);
           renderDailyFuelCard();
-          showToast(`주유 ${won(next)}원 저장됨`);
+          showToast(`주유 ${won(next)}원이 저장되었습니다.`);
         });
       });
 
@@ -2253,7 +2267,7 @@
         latest.count = latest.slots.length;
         saveDay(currentDate, latest);
         renderDaily();
-        showToast(`출동 #${latest.slots.length} 추가됨`);
+        showToast(`출동 #${latest.slots.length} 추가되었습니다.`);
       });
 
       document.getElementById('add-five-btn').addEventListener('click', () => {
@@ -2263,7 +2277,7 @@
         latest.count = latest.slots.length;
         saveDay(currentDate, latest);
         renderDaily();
-        showToast(`출동 칸 5개 추가 (총 ${latest.slots.length}칸)`);
+        showToast(`출동 칸 5개를 추가했습니다. (총 ${latest.slots.length}칸)`);
       });
 
       // Calendar events
@@ -2284,14 +2298,14 @@
         const dateVal = document.getElementById('maint-date').value || todayStr();
         const amt = Math.round(Number(document.getElementById('maint-amount').value) || 0);
         const memo = document.getElementById('maint-memo').value.trim();
-        if (amt <= 0) { showToast('금액을 입력해 줘'); return; }
+        if (amt <= 0) { showToast('금액을 입력해 주세요.'); return; }
         const items = getMaintItems();
         items.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, date: dateVal, category: selectedMaintCat, amount: amt, memo });
         saveMaintItems(items);
         document.getElementById('maint-amount').value = '';
         document.getElementById('maint-memo').value = '';
         currentMonth = dateVal.slice(0, 7);
-        showToast('정비·수리 내역 저장됨');
+        showToast('정비·수리 내역이 저장되었습니다.');
         renderExpense();
       });
 
@@ -2331,13 +2345,13 @@
           updated: todayStr()
         };
         writeJSON(FUEL_KEY, updated);
-        showToast('유가 저장 완료!');
+        showToast('유가가 저장되었습니다.');
         renderSettings();
       });
 
       document.getElementById('reset-fuel-btn').addEventListener('click', () => {
         writeJSON(FUEL_KEY, { ...DEFAULT_FUEL });
-        showToast('2026-12-25 오피넷 평균가로 복원했어');
+        showToast('2026-12-25 오피넷 평균가로 복원되었습니다.');
         renderSettings();
       });
 
@@ -2345,7 +2359,7 @@
         btn.addEventListener('click', () => {
           const val = btn.getAttribute('data-rule');
           try { localStorage.setItem(DAWN_RULE_KEY, val); } catch (e) {}
-          showToast('04:01~06:59 기준 변경 완료');
+          showToast('04:01~06:59 기준이 변경되었습니다.');
           renderSettings();
         });
       });
