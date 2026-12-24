@@ -1079,14 +1079,14 @@
       </div>
 
       <div class="card" style="margin-top: 12px;">
-        <h2 class="section-title">평일 04:01 ~ 06:59 적용 기준</h2>
+        <h2 class="section-title">평일 04:00 ~ 06:59 적용 기준</h2>
         <div class="chip-group" id="dawn-rule-group">
+          <button class="chip band" data-rule="5500" type="button">야간 +5,500원<small>기본 적용</small></button>
           <button class="chip band" data-rule="11000" type="button">심야 +11,000원<small>00:00~06:59</small></button>
-          <button class="chip band" data-rule="5500" type="button">야간 +5,500원<small>04:01~06:59</small></button>
           <button class="chip band" data-rule="0" type="button">할증 없음<small>+0원</small></button>
         </div>
         <div class="note-box" style="margin-top: 10px;">
-          평일 00:00~04:00(+11,000원)과 07:00~20:59(+0원) 사이의 04:01~06:59 구간은 기본 심야(+11,000원)로 설정되어 있습니다. 실제 기준이 다르면 위에서 바로 변경하실 수 있습니다.
+          평일(토 포함) 00:00~03:59는 심야(+11,000원), 04:00~06:59와 21:00~23:59는 야간(+5,500원)으로 기본 설정되어 있습니다. 필요하시면 위에서 변경하실 수 있습니다.
         </div>
       </div>
 
@@ -1100,9 +1100,9 @@
           <div class="table-row"><span class="muted">셀프 / 돌리 추가</span><span class="val">+20,000원</span></div>
           <div class="table-row"><span>출동후 취소 (할증 없음)</span><span class="val">3,000원</span></div>
           <div class="table-row"><span>현장 미조치 (할증 없음)</span><span class="val">7,000원</span></div>
-          <div class="table-row"><span>평일(토 포함) 07:00~20:59</span><span class="val">+0원</span></div>
-          <div class="table-row"><span>평일(토 포함) 21:00~23:59</span><span class="val">+5,500원</span></div>
-          <div class="table-row"><span>평일(토 포함) 00:00~04:00</span><span class="val">+11,000원</span></div>
+          <div class="table-row"><span>평일(토 포함) 07:00~20:59 (주간)</span><span class="val">+0원</span></div>
+          <div class="table-row"><span>평일(토 포함) 04:00~06:59 · 21:00~23:59 (야간)</span><span class="val">+5,500원</span></div>
+          <div class="table-row"><span>평일(토 포함) 00:00~03:59 (심야)</span><span class="val">+11,000원</span></div>
           <div class="table-row"><span>일요일·빨간날 07:00~23:59</span><span class="val">+5,500원</span></div>
           <div class="table-row"><span>일요일·빨간날 00:00~06:59</span><span class="val">+11,000원</span></div>
         </div>
@@ -1203,7 +1203,7 @@
       const MAINT_KEY = 'tow_maint_items';
       const FUEL_KEY = 'tow_fuel_prices';
       const HOLIDAY_OVERRIDE_KEY = 'tow_holiday_overrides';
-      const DAWN_RULE_KEY = 'tow_dawn_rule';
+      const DAWN_RULE_KEY = 'tow_dawn_rule_v2';
 
       let activeTab = 'daily';
       let currentDate = todayStr();
@@ -1270,7 +1270,7 @@
           const v = localStorage.getItem(DAWN_RULE_KEY);
           if (v === '0' || v === '5500' || v === '11000') return Number(v);
         } catch (e) {}
-        return 11000;
+        return 5500;
       }
 
       function getFuelLog(dateStr) {
@@ -1326,7 +1326,7 @@
         if (isHoliday) return mins < 420 ? 'hol_dawn' : 'hol_day';
         if (mins >= 420 && mins <= 1259) return 'day';
         if (mins >= 1260 && mins <= 1439) return 'night';
-        if (mins <= 240) return 'dawn';
+        if (mins < 240) return 'dawn';
         return 'dawn_gap';
       }
 
@@ -1348,7 +1348,7 @@
         }
         if (bandKey === 'day') return { extra: 0, label: '평일 주간', key: 'day' };
         if (bandKey === 'night' || bandKey === 'hol_day') return { extra: 5500, label: '평일 야간', key: 'night' };
-        if (bandKey === 'dawn_gap') return { extra: dawnGap, label: '평일 새벽(04~07)', key: 'dawn_gap' };
+        if (bandKey === 'dawn_gap') return { extra: dawnGap, label: dawnGap === 5500 ? '평일 야간(04:00~06:59)' : '평일 새벽(04:00~06:59)', key: 'dawn_gap' };
         return { extra: 11000, label: '평일 심야', key: 'dawn' };
       }
 
@@ -1360,13 +1360,13 @@
             { id: 'hol_dawn', label: '심야·새벽', sub: '00:00~06:59 (+11,000)' }
           ];
         }
-        const earlySub = dawnEarly === 11000
-          ? '00:00~06:59 (+11,000)'
-          : `00~04 (+1.1만) · 04~07 (+${won(dawnEarly)})`;
+        const nightSub = dawnEarly === 5500
+          ? '04:00~06:59 · 21:00~23:59 (+5,500)'
+          : `21:00~23:59 (+5,500) · 04~07 (+${won(dawnEarly)})`;
         return [
           { id: 'day', label: '주간', sub: '07:00~20:59 (+0)' },
-          { id: 'night', label: '야간', sub: '21:00~23:59 (+5,500)' },
-          { id: 'dawn', label: '심야', sub: earlySub }
+          { id: 'night', label: '야간', sub: nightSub },
+          { id: 'dawn', label: '심야', sub: '00:00~03:59 (+11,000)' }
         ];
       }
 
@@ -2394,7 +2394,7 @@
         btn.addEventListener('click', () => {
           const val = btn.getAttribute('data-rule');
           try { localStorage.setItem(DAWN_RULE_KEY, val); } catch (e) {}
-          showToast('04:01~06:59 기준이 변경되었습니다.');
+          showToast('04:00~06:59 기준이 변경되었습니다.');
           renderSettings();
         });
       });
