@@ -395,8 +395,22 @@
       color: #FFFFFF;
     }
     .slot-right { display: flex; align-items: center; gap: 8px; }
-    .slot-price { font-size: 19px; font-weight: 900; color: var(--money); letter-spacing: -0.02em; }
+    .slot-price-col { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+    .slot-price { font-size: 18px; font-weight: 900; color: var(--money); letter-spacing: -0.02em; }
     .slot-price.empty { font-size: 12px; font-weight: 500; color: var(--faint); }
+    .slot-net { font-size: 12px; font-weight: 800; color: var(--green); margin-top: 1px; white-space: nowrap; }
+    .hero-net-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 6px;
+      padding: 7px 11px;
+      border-radius: 10px;
+      background: var(--green-soft);
+    }
+    .hero-net-label { font-size: 12px; font-weight: 700; color: var(--green); }
+    .hero-net-val { font-size: 17px; font-weight: 900; color: var(--green); letter-spacing: -0.02em; white-space: nowrap; }
 
     .clear-btn {
       appearance: none;
@@ -668,6 +682,17 @@
       text-overflow: ellipsis;
       max-width: 100%;
     }
+    .cal-net {
+      font-size: 9.5px;
+      font-weight: 800;
+      color: var(--green);
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
 
     .cal-fuel {
       font-size: 9.5px;
@@ -686,6 +711,7 @@
     @media (min-width: 560px) {
       .cal-cell { min-height: 78px; padding: 7px 3px; }
       .cal-amt { font-size: 12px; }
+      .cal-net { font-size: 11px; }
       .cal-fuel { font-size: 10.5px; padding: 2px 6px; }
     }
 
@@ -742,7 +768,8 @@
     }
     .sticky-sum-left { display: flex; flex-direction: column; gap: 2px; }
     .sticky-sum-label { font-size: 11px; font-weight: 500; color: #B0B5C0; }
-    .sticky-sum-val { font-size: 21px; font-weight: 900; letter-spacing: -0.02em; color: #FFD43B; }
+    .sticky-sum-val { font-size: 20px; font-weight: 900; letter-spacing: -0.02em; color: #FFD43B; line-height: 1.15; }
+    .sticky-sum-net { font-size: 13px; font-weight: 800; color: #4CC38A; letter-spacing: -0.01em; }
     .sticky-sum-right { text-align: right; display: flex; flex-direction: column; gap: 2px; }
     .sticky-sum-month { font-size: 15px; font-weight: 800; color: #FFD43B; }
     .save-status { font-size: 11px; color: #9EA5B2; }
@@ -803,10 +830,14 @@
       <div class="card hero-card" style="margin-top: 12px;">
         <div class="hero-top">
           <div>
-            <div class="hero-caption">일일 합산 금액 (출동 수익)</div>
+            <div class="hero-caption">일일 합산 금액 (수수료 전 총액)</div>
             <div class="hero-amount"><span id="day-total">0</span><span class="hero-unit">원</span></div>
           </div>
           <div class="hero-count" id="day-count">0건</div>
+        </div>
+        <div class="hero-net-row">
+          <span class="hero-net-label">실수령액 (회사 수수료 25% 제외)</span>
+          <span class="hero-net-val" id="day-net-after-fee">0원</span>
         </div>
         <div class="stats-grid">
           <div class="stat-box">
@@ -865,10 +896,12 @@
         <div class="sticky-sum-left">
           <span class="sticky-sum-label" id="sticky-day-label">일일 합산 · 0건</span>
           <span class="sticky-sum-val" id="sticky-day-total">0원</span>
+          <span class="sticky-sum-net" id="sticky-day-net">실수령 0원</span>
         </div>
         <div class="sticky-sum-right">
           <span class="sticky-sum-label" id="sticky-month-label">이번 달 누적</span>
           <span class="sticky-sum-month" id="sticky-month-total">0원</span>
+          <span class="sticky-sum-net" id="sticky-month-net" style="font-size:12px;">실수령 0원</span>
           <span class="save-status" id="save-status">자동 저장됨</span>
         </div>
       </div>
@@ -897,8 +930,8 @@
         </div>
         <div class="cal-grid" id="cal-grid"></div>
         <div class="cal-sum-row">
-          <span class="slots-sub">주황=주유 · 파란점=정비/수리</span>
-          <span class="val" id="cal-month-total" style="font-size: 14px; font-weight: 800;">수익 0원</span>
+          <span class="slots-sub">노랑=총액 · 초록=실수령(75%) · 주황=주유</span>
+          <span class="val" id="cal-month-total" style="font-size: 13px; font-weight: 800; text-align:right;">총 0원</span>
         </div>
         <div class="stats-grid three" style="margin-top: 8px; padding: 0 4px;">
           <div class="stat-box">
@@ -1002,14 +1035,18 @@
       <div class="card hero-card" style="margin-top: 12px;">
         <div class="hero-top">
           <div>
-            <div class="hero-caption">한 달 순수익 (수익 − 지출)</div>
+            <div class="hero-caption">한 달 순수익 (실수령 − 지출)</div>
             <div class="hero-amount"><span id="month-net">0</span><span class="hero-unit">원</span></div>
           </div>
           <div class="hero-count" id="month-count">0건</div>
         </div>
+        <div class="hero-net-row" style="margin-bottom: 8px;">
+          <span class="hero-net-label">실수령 합계 (총액에서 25% 제외)</span>
+          <span class="hero-net-val" id="month-after-fee">0원</span>
+        </div>
         <div class="stats-grid three">
           <div class="stat-box">
-            <div class="stat-label">출동 총수익</div>
+            <div class="stat-label">출동 총액(수수료 전)</div>
             <div class="stat-val pos" id="month-total">0원</div>
           </div>
           <div class="stat-box">
@@ -1535,7 +1572,7 @@
         const fuelLogs = [];
         let fuelSpendTotal = 0;
 
-        const csvRows = [['날짜', '구분', '번호', '종류', '시간대', '상세시각', '유종', '셀프돌리', '기본금', '시간할증', '급유3L', '셀프돌리할증', '합계', '메모']];
+        const csvRows = [['날짜', '구분', '번호', '종류', '시간대', '상세시각', '유종', '셀프돌리', '기본금', '시간할증', '급유3L', '셀프돌리할증', '안전조치비', '통행료', '합계(수수료전)', '회사수수료25%', '실수령액(75%)', '메모']];
 
         dayKeys.forEach(dateStr => {
           const info = getDayInfo(dateStr);
@@ -1551,10 +1588,12 @@
             if (slot.type === 'fuel') fuelExtraSum += c.fuelExtra;
             byBand[c.bandLabel] = (byBand[c.bandLabel] || 0) + 1;
             const fName = slot.type === 'fuel' ? (FUEL_META.find(f => f.id === slot.fuelType) || FUEL_META[0]).label : '';
+            const cFee = Math.round(c.total * 0.25);
+            const cNet = c.total - cFee;
             csvRows.push([
               dateStr, info.isHoliday ? '휴일' : '평일', idx + 1, TYPE_MAP[slot.type].label,
               c.bandLabel, slot.exactTime || '', fName, (slot.type === 'tow' && slot.selfDolly) ? 'Y' : '',
-              c.base, c.timeExtra, c.fuelExtra, c.towExtra, c.total, (slot.memo || '').replace(/"/g, '""')
+              c.base, c.timeExtra, c.fuelExtra, c.towExtra, c.safetyExtra || 0, c.tollExtra || 0, c.total, cFee, cNet, (slot.memo || '').replace(/"/g, '""')
             ]);
           });
           if (dCount > 0) {
@@ -1588,11 +1627,13 @@
 
         const maintTotal = maintPeriodicTotal + maintRepairTotal;
         const revenue = totalBase + totalSurcharge;
+        const companyFee = Math.round(revenue * 0.25);
+        const takeHome = revenue - companyFee;
         const totalExpense = fuelSpendTotal + maintTotal;
-        const net = revenue - totalExpense;
+        const net = takeHome - totalExpense;
 
         return {
-          ym, totalBase, totalSurcharge, revenue, totalCount, selfCount, fuelExtraSum, activeDays,
+          ym, totalBase, totalSurcharge, revenue, companyFee, takeHome, totalCount, selfCount, fuelExtraSum, activeDays,
           byType, byBand, days, csvRows,
           fuelLogs, dayFuelMap, fuelSpendTotal,
           maintItems, maintPeriodicTotal, maintRepairTotal, maintTotal, maintDateSet,
@@ -1730,10 +1771,15 @@
 
           const head = document.createElement('div');
           head.className = 'slot-head';
+          const slotFee = calc.filled ? Math.round(calc.total * 0.25) : 0;
+          const slotNet = calc.filled ? (calc.total - slotFee) : 0;
           head.innerHTML = `
             <span class="slot-num">출동 <span class="slot-badge">#${idx + 1}</span></span>
             <div class="slot-right">
-              <span class="slot-price${calc.filled ? '' : ' empty'}">${calc.filled ? won(calc.total) + '원' : '비어 있음'}</span>
+              <div class="slot-price-col">
+                <span class="slot-price${calc.filled ? '' : ' empty'}">${calc.filled ? won(calc.total) + '원' : '비어 있음'}</span>
+                ${calc.filled ? `<span class="slot-net">실수령 ${won(slotNet)}원</span>` : ''}
+              </div>
               ${calc.filled ? `<button class="clear-btn" data-clear="${idx}" type="button">지우기</button>` : ''}
             </div>
           `;
@@ -1936,7 +1982,10 @@
           });
         });
 
-        document.getElementById('day-total').textContent = won(dayBase + daySurcharge);
+        const dayTotalGross = dayBase + daySurcharge;
+        const dayTakeHome = dayTotalGross - Math.round(dayTotalGross * 0.25);
+        document.getElementById('day-total').textContent = won(dayTotalGross);
+        document.getElementById('day-net-after-fee').textContent = `${won(dayTakeHome)}원`;
         document.getElementById('day-count').textContent = `${dayCount}건`;
         document.getElementById('day-base').textContent = `${won(dayBase)}원`;
         document.getElementById('day-surcharge').textContent = `${won(daySurcharge)}원`;
@@ -1947,9 +1996,11 @@
         const md = gatherMonthData(currentDate.slice(0, 7));
         const [, mm] = currentDate.split('-').map(Number);
         document.getElementById('sticky-day-label').textContent = `${d.getMonth() + 1}/${d.getDate()} 일일 합산 · ${dayCount}건`;
-        document.getElementById('sticky-day-total').textContent = `${won(dayBase + daySurcharge)}원`;
+        document.getElementById('sticky-day-total').textContent = `${won(dayTotalGross)}원`;
+        document.getElementById('sticky-day-net').textContent = `실수령 ${won(dayTakeHome)}원`;
         document.getElementById('sticky-month-label').textContent = `${mm}월 누적 · ${md.totalCount}건`;
         document.getElementById('sticky-month-total').textContent = `${won(md.revenue)}원`;
+        document.getElementById('sticky-month-net').textContent = `실수령 ${won(md.takeHome)}원`;
 
         const catEl = document.getElementById('day-cat-summary');
         catEl.innerHTML = TYPES.map(t => {
@@ -1978,7 +2029,7 @@
         md.days.forEach(item => { daySumMap[item.dateStr] = item.sum; });
 
         document.getElementById('cal-total-badge').textContent = `${md.activeDays}일 · ${md.totalCount}건`;
-        document.getElementById('cal-month-total').textContent = `수익 ${won(md.revenue)}원`;
+        document.getElementById('cal-month-total').innerHTML = `<span style="color:var(--money)">총 ${won(md.revenue)}</span> · <span style="color:var(--green)">실수령 ${won(md.takeHome)}</span>`;
         document.getElementById('cal-fuel-sum').textContent = `${won(md.fuelSpendTotal)}원`;
         document.getElementById('cal-maint-sum').textContent = `${won(md.maintTotal)}원`;
         const netEl = document.getElementById('cal-net-sum');
@@ -2029,6 +2080,12 @@
             amtEl.className = 'cal-amt';
             amtEl.textContent = formatCalAmount(amt);
             cell.appendChild(amtEl);
+
+            const netAmt = amt - Math.round(amt * 0.25);
+            const netEl = document.createElement('span');
+            netEl.className = 'cal-net';
+            netEl.textContent = formatCalAmount(netAmt);
+            cell.appendChild(netEl);
           }
 
           if (fuelAmt > 0) {
@@ -2146,6 +2203,7 @@
         const md = gatherMonthData(currentMonth);
         document.getElementById('month-days-badge').textContent = `${md.activeDays}일 기록`;
         document.getElementById('month-net').textContent = won(md.net);
+        document.getElementById('month-after-fee').textContent = `${won(md.takeHome)}원`;
         document.getElementById('month-count').textContent = `${md.totalCount}건`;
         document.getElementById('month-total').textContent = `${won(md.revenue)}원`;
         document.getElementById('month-fuel-exp').textContent = `${won(md.fuelSpendTotal)}원`;
