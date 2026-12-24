@@ -1103,8 +1103,8 @@
           <div class="table-row"><span>평일(토 포함) 07:00~20:59 (주간)</span><span class="val">+0원</span></div>
           <div class="table-row"><span>평일(토 포함) 04:00~06:59 · 21:00~23:59 (야간)</span><span class="val">+5,500원</span></div>
           <div class="table-row"><span>평일(토 포함) 00:00~03:59 (심야)</span><span class="val">+11,000원</span></div>
-          <div class="table-row"><span>일요일·빨간날 07:00~23:59</span><span class="val">+5,500원</span></div>
-          <div class="table-row"><span>일요일·빨간날 00:00~06:59</span><span class="val">+11,000원</span></div>
+          <div class="table-row"><span>일요일·빨간날 04:00~23:59 (주간·야간)</span><span class="val">+5,500원</span></div>
+          <div class="table-row"><span>일요일·빨간날 00:00~03:59 (심야)</span><span class="val">+11,000원</span></div>
         </div>
       </div>
     </section>
@@ -1323,7 +1323,7 @@
         if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return null;
         const [h, m] = hhmm.split(':').map(Number);
         const mins = h * 60 + m;
-        if (isHoliday) return mins < 420 ? 'hol_dawn' : 'hol_day';
+        if (isHoliday) return mins < 240 ? 'hol_dawn' : 'hol_day';
         if (mins >= 420 && mins <= 1259) return 'day';
         if (mins >= 1260 && mins <= 1439) return 'night';
         if (mins < 240) return 'dawn';
@@ -1341,10 +1341,10 @@
       function getTimeExtraForBand(bandKey, isHoliday) {
         const dawnGap = getDawnRule();
         if (isHoliday) {
-          if (bandKey === 'hol_dawn' || bandKey === 'dawn' || bandKey === 'dawn_gap') {
+          if (bandKey === 'hol_dawn' || bandKey === 'dawn') {
             return { extra: 11000, label: '휴일 심야', key: 'hol_dawn' };
           }
-          return { extra: 5500, label: '휴일 수당', key: 'hol_day' };
+          return { extra: 5500, label: '휴일 주간·야간', key: 'hol_day' };
         }
         if (bandKey === 'day') return { extra: 0, label: '평일 주간', key: 'day' };
         if (bandKey === 'night' || bandKey === 'hol_day') return { extra: 5500, label: '평일 야간', key: 'night' };
@@ -1356,8 +1356,8 @@
         const dawnEarly = getDawnRule();
         if (isHoliday) {
           return [
-            { id: 'hol_day', label: '주간·야간', sub: '07:00~23:59 (+5,500)' },
-            { id: 'hol_dawn', label: '심야·새벽', sub: '00:00~06:59 (+11,000)' }
+            { id: 'hol_day', label: '주간·야간', sub: '04:00~23:59 (+5,500)' },
+            { id: 'hol_dawn', label: '심야', sub: '00:00~03:59 (+11,000)' }
           ];
         }
         const nightSub = dawnEarly === 5500
