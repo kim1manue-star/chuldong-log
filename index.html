@@ -1097,9 +1097,7 @@
 
       const FUEL_META = [
         { id: 'gasoline', label: '휘발유' },
-        { id: 'diesel', label: '경유' },
-        { id: 'premium', label: '고급휘발유' },
-        { id: 'lpg', label: 'LPG' }
+        { id: 'diesel', label: '경유' }
       ];
 
       const TYPES = [
@@ -2351,8 +2349,6 @@
         const updated = {
           gasoline: Number(document.getElementById('fuel-gasoline').value) || DEFAULT_FUEL.gasoline,
           diesel: Number(document.getElementById('fuel-diesel').value) || DEFAULT_FUEL.diesel,
-          premium: Number(document.getElementById('fuel-premium').value) || DEFAULT_FUEL.premium,
-          lpg: Number(document.getElementById('fuel-lpg').value) || DEFAULT_FUEL.lpg,
           updated: todayStr()
         };
         writeJSON(FUEL_KEY, updated);
