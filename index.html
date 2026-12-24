@@ -1,0 +1,2370 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>출동일지</title>
+  <meta name="theme-color" content="#101114">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="출동일지">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.json">
+  <style>
+    :root {
+      --ground: #F6F7F9;
+      --card: #FFFFFF;
+      --fill: #EFF1F4;
+      --text: #111214;
+      --quiet: #636973;
+      --faint: #8E95A2;
+      --key: #111214;
+      --on-key: #FFFFFF;
+      --red: #D9383A;
+      --red-soft: rgba(217, 56, 58, 0.12);
+      --amber: #B9730A;
+      --amber-soft: rgba(185, 115, 10, 0.13);
+      --green: #18794E;
+      --green-soft: rgba(24, 121, 78, 0.12);
+      --blue: #1D5BD6;
+      --blue-soft: rgba(29, 91, 214, 0.12);
+      --radius-card: 20px;
+      --radius-part: 12px;
+      --shadow-sheet: 0 8px 28px rgba(0, 0, 0, 0.14);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --ground: #101114;
+        --card: #1B1D22;
+        --fill: rgba(255, 255, 255, 0.08);
+        --text: #F4F5F7;
+        --quiet: #B0B5C0;
+        --faint: #7E8490;
+        --key: #F4F5F7;
+        --on-key: #111214;
+        --red: #FF6B6E;
+        --red-soft: rgba(255, 107, 110, 0.18);
+        --amber: #F5B84B;
+        --amber-soft: rgba(245, 184, 75, 0.18);
+        --green: #4CC38A;
+        --green-soft: rgba(76, 195, 138, 0.18);
+        --blue: #6EA1FF;
+        --blue-soft: rgba(110, 161, 255, 0.18);
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--ground);
+      color: var(--text);
+      font-family: Pretendard, system-ui, -apple-system, sans-serif;
+      font-variant-numeric: tabular-nums;
+      word-break: keep-all;
+      overflow-wrap: break-word;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: calc(28px + env(safe-area-inset-bottom));
+    }
+
+    .wrap {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 12px 12px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 3px;
+      background: var(--card);
+      padding: 4px;
+      border-radius: 16px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--quiet);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      min-height: 44px;
+      border-radius: 12px;
+      padding: 0 2px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: transform 120ms ease-out, background 160ms ease-out, color 160ms ease-out;
+    }
+
+    .tab-btn.active {
+      background: var(--key);
+      color: var(--on-key);
+    }
+
+    .tab-btn:active,
+    .btn:active,
+    .chip:active,
+    .icon-btn:active,
+    .day-row:active,
+    .cal-cell:active,
+    .month-pill:active {
+      transform: scale(0.97);
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius-card);
+      padding: 16px;
+    }
+
+    .date-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      appearance: none;
+      border: 0;
+      background: var(--fill);
+      color: var(--text);
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      font: inherit;
+      font-size: 18px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .date-center {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .date-picker-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .date-label {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .date-input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    .badge-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .badge {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--fill);
+      color: var(--quiet);
+    }
+
+    .badge.holiday { background: var(--red-soft); color: var(--red); }
+    .badge.weekday { background: var(--blue-soft); color: var(--blue); }
+    .badge.amber { background: var(--amber-soft); color: var(--amber); }
+    .badge.green { background: var(--green-soft); color: var(--green); }
+
+    .mini-btn {
+      appearance: none;
+      border: 0;
+      background: var(--fill);
+      color: var(--text);
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      min-height: 28px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .hero-card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .hero-caption {
+      font-size: 13px;
+      color: var(--quiet);
+      margin-bottom: 4px;
+    }
+
+    .hero-amount {
+      font-size: 32px;
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+    }
+
+    .hero-unit {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--quiet);
+      margin-left: 3px;
+    }
+
+    .hero-count {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      background: var(--fill);
+      padding: 8px 12px;
+      border-radius: 12px;
+      white-space: nowrap;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .stats-grid.three {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .stat-box {
+      background: var(--fill);
+      border-radius: 12px;
+      padding: 10px 11px;
+    }
+
+    .stat-label { font-size: 11.5px; color: var(--quiet); }
+    .stat-val { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .stat-val.neg { color: var(--red); }
+    .stat-val.pos { color: var(--green); }
+
+    .cat-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .cat-pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--fill);
+      color: var(--quiet);
+    }
+
+    .cat-pill.nonzero {
+      background: var(--key);
+      color: var(--on-key);
+    }
+
+    .fuel-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+
+    .fuel-input-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .quick-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .slots-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px;
+    }
+
+    .slots-title { font-size: 15px; font-weight: 700; }
+    .slots-sub { font-size: 12px; color: var(--quiet); }
+
+    .slots-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .slot {
+      background: var(--card);
+      border-radius: 18px;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .slot.filled {
+      box-shadow: inset 0 0 0 1.5px rgba(128, 134, 145, 0.22);
+    }
+
+    .slot-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .slot-num { font-size: 13px; font-weight: 700; color: var(--quiet); }
+    .slot-right { display: flex; align-items: center; gap: 8px; }
+    .slot-price { font-size: 16px; font-weight: 800; color: var(--text); }
+    .slot-price.empty { font-size: 13px; font-weight: 500; color: var(--faint); }
+
+    .clear-btn {
+      appearance: none;
+      border: 0;
+      background: var(--fill);
+      color: var(--quiet);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      min-height: 30px;
+      padding: 0 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .clear-btn.danger {
+      background: var(--red-soft);
+      color: var(--red);
+    }
+
+    .chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip-group.types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    @media (min-width: 560px) {
+      .chip-group.types { grid-template-columns: repeat(6, 1fr); }
+    }
+
+    .chip {
+      appearance: none;
+      border: 0;
+      background: var(--fill);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      min-height: 44px;
+      padding: 6px 10px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.25;
+      text-align: center;
+      transition: transform 120ms ease-out, background 150ms ease-out, color 150ms ease-out;
+    }
+
+    .chip small { font-size: 11px; font-weight: 500; opacity: 0.72; margin-top: 2px; }
+    .chip.selected { background: var(--key); color: var(--on-key); }
+    .chip.selected small { opacity: 0.82; }
+    .chip.band { flex: 1; min-width: 88px; }
+    .chip.accent-green.selected { background: var(--green); color: #FFFFFF; }
+    .chip.accent-amber.selected { background: var(--amber); color: #FFFFFF; }
+
+    .extra-row {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--fill);
+      padding: 10px;
+      border-radius: 12px;
+    }
+
+    .extra-label { font-size: 12px; font-weight: 600; color: var(--quiet); }
+    .extra-row .chip { background: var(--card); }
+    .extra-row .chip.selected { background: var(--key); color: var(--on-key); }
+
+    .detail-toggle {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--quiet);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 2px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .detail-fields { display: grid; grid-template-columns: 116px 1fr; gap: 8px; }
+
+    .field {
+      appearance: none;
+      border: 0;
+      background: var(--fill);
+      color: var(--text);
+      font: inherit;
+      font-size: 14px;
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      width: 100%;
+    }
+
+    .field:focus { outline: 2px solid var(--key); outline-offset: -2px; }
+    .breakdown-line { font-size: 12px; color: var(--quiet); line-height: 1.4; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .btn {
+      appearance: none;
+      border: 0;
+      background: var(--key);
+      color: var(--on-key);
+      font: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      min-height: 48px;
+      padding: 10px 16px;
+      border-radius: 14px;
+      cursor: pointer;
+      flex: 1;
+      text-align: center;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn.secondary { background: var(--fill); color: var(--text); font-weight: 600; }
+
+    .list-table { display: flex; flex-direction: column; gap: 8px; }
+    .table-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 42px;
+      padding: 5px 0;
+      font-size: 14px;
+    }
+    .table-row .muted { color: var(--quiet); font-size: 13px; }
+    .table-row .val { font-weight: 700; white-space: nowrap; }
+    .table-row .val.neg { color: var(--red); }
+    .table-row .val.pos { color: var(--green); }
+
+    .day-row {
+      appearance: none;
+      border: 0;
+      background: var(--fill);
+      color: var(--text);
+      font: inherit;
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .day-row-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+    .day-row-title { font-size: 14.5px; font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .day-row-meta { font-size: 12px; color: var(--quiet); }
+    .day-row-total { font-size: 15.5px; font-weight: 800; white-space: nowrap; }
+    .day-row-total.neg { color: var(--red); }
+
+    .month-pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 8px 2px 2px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .month-pills::-webkit-scrollbar { display: none; }
+
+    .month-pill {
+      appearance: none;
+      border: 0;
+      background: var(--fill);
+      color: var(--text);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .month-pill.active { background: var(--key); color: var(--on-key); }
+
+    /* Calendar */
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 3px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--quiet);
+      margin-bottom: 6px;
+    }
+    .cal-weekdays .sun { color: var(--red); }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 3px;
+    }
+
+    .cal-cell {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      min-height: 68px;
+      padding: 5px 1px;
+      border-radius: 11px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 3px;
+      cursor: pointer;
+      min-width: 0;
+    }
+
+    .cal-cell.empty { cursor: default; pointer-events: none; }
+    .cal-cell.has-data { background: var(--fill); }
+
+    .cal-num-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 24px;
+      width: 24px;
+    }
+
+    .cal-num { font-size: 12.5px; font-weight: 700; line-height: 24px; }
+    .cal-num.holiday { color: var(--red); }
+
+    .cal-cell.today .cal-num-wrap {
+      background: var(--key);
+      color: var(--on-key);
+      border-radius: 999px;
+    }
+    .cal-cell.today .cal-num.holiday { color: var(--on-key); }
+    .cal-cell.today .cal-num-wrap.hol { background: var(--red); }
+
+    .cal-dot-maint {
+      position: absolute;
+      top: 0;
+      right: -4px;
+      width: 5px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--blue);
+    }
+
+    .cal-amt {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .cal-fuel {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--amber);
+      background: var(--amber-soft);
+      padding: 1px 4px;
+      border-radius: 5px;
+      line-height: 1.2;
+      white-space: nowrap;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    @media (min-width: 560px) {
+      .cal-cell { min-height: 78px; padding: 7px 3px; }
+      .cal-amt { font-size: 12px; }
+      .cal-fuel { font-size: 10.5px; padding: 2px 6px; }
+    }
+
+    .cal-sum-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+      padding: 10px 6px 2px;
+      flex-wrap: wrap;
+    }
+
+    .fuel-form { display: flex; flex-direction: column; gap: 10px; }
+    .fuel-item {
+      display: grid;
+      grid-template-columns: 1fr 120px 84px;
+      align-items: center;
+      gap: 8px;
+    }
+    .fuel-item label { font-size: 14px; font-weight: 600; }
+    .fuel-3l { font-size: 12px; font-weight: 700; color: var(--quiet); text-align: right; white-space: nowrap; }
+
+    .note-box {
+      background: var(--fill);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 13px;
+      color: var(--quiet);
+      line-height: 1.5;
+    }
+
+    .section-title { font-size: 16px; font-weight: 700; margin: 0 0 10px; }
+    .empty-state { text-align: center; padding: 20px 12px; color: var(--quiet); font-size: 14px; }
+
+    .form-grid { display: flex; flex-direction: column; gap: 10px; }
+    .form-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    .sticky-sum {
+      position: sticky;
+      bottom: calc(10px + env(safe-area-inset-bottom));
+      background: var(--key);
+      color: var(--on-key);
+      border-radius: 16px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: var(--shadow-sheet);
+      margin-top: 12px;
+      z-index: 15;
+    }
+    .sticky-sum-left { display: flex; flex-direction: column; gap: 2px; }
+    .sticky-sum-label { font-size: 11px; opacity: 0.72; }
+    .sticky-sum-val { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+    .sticky-sum-right { text-align: right; display: flex; flex-direction: column; gap: 2px; }
+    .sticky-sum-month { font-size: 14px; font-weight: 700; }
+    .save-status { font-size: 11px; opacity: 0.78; }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      transform: translateX(-50%) translateY(20px);
+      background: var(--key);
+      color: var(--on-key);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      box-shadow: var(--shadow-sheet);
+      transition: opacity 180ms ease-out, transform 180ms ease-out;
+      z-index: 30;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav class="tabs" role="tablist" aria-label="화면 전환">
+      <button class="tab-btn active" data-tab="daily" role="tab" aria-selected="true">입력</button>
+      <button class="tab-btn" data-tab="calendar" role="tab" aria-selected="false">달력</button>
+      <button class="tab-btn" data-tab="expense" role="tab" aria-selected="false">차계부</button>
+      <button class="tab-btn" data-tab="monthly" role="tab" aria-selected="false">월간</button>
+      <button class="tab-btn" data-tab="settings" role="tab" aria-selected="false">기준</button>
+    </nav>
+
+    <!-- 일별 입력 -->
+    <section id="view-daily" class="view">
+      <div class="card">
+        <div class="date-bar">
+          <button class="icon-btn" id="prev-day" aria-label="이전 날짜">‹</button>
+          <div class="date-center">
+            <label class="date-picker-wrap">
+              <span class="date-label" id="date-label"></span>
+              <input class="date-input" id="date-input" type="date" aria-label="날짜 선택">
+            </label>
+            <div class="badge-row">
+              <span class="badge" id="day-type-badge"></span>
+              <span class="badge" id="live-band-badge"></span>
+              <button class="mini-btn" id="toggle-holiday-btn" type="button">휴일 전환</button>
+              <button class="mini-btn" id="today-btn" type="button">오늘</button>
+            </div>
+          </div>
+          <button class="icon-btn" id="next-day" aria-label="다음 날짜">›</button>
+        </div>
+      </div>
+
+      <div class="card hero-card" style="margin-top: 12px;">
+        <div class="hero-top">
+          <div>
+            <div class="hero-caption">일일 합산 금액 (출동 수익)</div>
+            <div class="hero-amount"><span id="day-total">0</span><span class="hero-unit">원</span></div>
+          </div>
+          <div class="hero-count" id="day-count">0건</div>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">기본 단가 합</div>
+            <div class="stat-val" id="day-base">0원</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">할증 합 (시간·급유·셀프)</div>
+            <div class="stat-val" id="day-surcharge">0원</div>
+          </div>
+        </div>
+        <div class="cat-summary" id="day-cat-summary"></div>
+      </div>
+
+      <!-- 오늘 주유 기록 -->
+      <div class="card" style="margin-top: 12px;">
+        <div class="fuel-card-head">
+          <span class="slots-title">오늘 기름값 (주유)</span>
+          <span class="badge amber" id="day-fuel-badge">미입력</span>
+        </div>
+        <div class="fuel-input-row">
+          <input class="field" id="day-fuel-amount" type="number" inputmode="numeric" placeholder="오늘 넣은 금액 (원)">
+          <button class="mini-btn" id="day-fuel-clear" type="button" style="min-height: 44px; padding: 0 12px;">지우기</button>
+        </div>
+        <div class="quick-row">
+          <button class="mini-btn" data-fuel-add="30000" type="button">+3만</button>
+          <button class="mini-btn" data-fuel-add="50000" type="button">+5만</button>
+          <button class="mini-btn" data-fuel-add="70000" type="button">+7만</button>
+          <button class="mini-btn" data-fuel-add="100000" type="button">+10만</button>
+        </div>
+        <input class="field" id="day-fuel-memo" type="text" placeholder="주유 메모 (선택: 주유소·L·주행거리)" style="margin-top: 8px;">
+      </div>
+
+      <div class="slots-head" style="margin-top: 14px; margin-bottom: 6px;">
+        <span class="slots-title">출동 내역</span>
+        <span class="slots-sub" id="slots-sub">기본 10칸</span>
+      </div>
+
+      <!-- 새 입력 기준 시간대 선택 (오늘=실시간 / 과거=시간대별 직접 선택) -->
+      <div class="card" style="padding: 12px; margin-bottom: 10px;">
+        <div class="fuel-card-head" style="margin-bottom: 8px;">
+          <span class="extra-label" id="entry-band-label">입력할 시간대 선택</span>
+          <span class="badge" id="entry-mode-badge"></span>
+        </div>
+        <div class="chip-group" id="entry-band-group"></div>
+      </div>
+
+      <div class="slots-list" id="slots-list"></div>
+
+      <div class="btn-row" style="margin-top: 12px;">
+        <button class="btn" id="add-slot-btn" type="button">+ 출동 추가</button>
+        <button class="btn secondary" id="add-five-btn" type="button">+ 5칸 추가</button>
+      </div>
+
+      <div class="sticky-sum" id="sticky-sum">
+        <div class="sticky-sum-left">
+          <span class="sticky-sum-label" id="sticky-day-label">일일 합산 · 0건</span>
+          <span class="sticky-sum-val" id="sticky-day-total">0원</span>
+        </div>
+        <div class="sticky-sum-right">
+          <span class="sticky-sum-label" id="sticky-month-label">이번 달 누적</span>
+          <span class="sticky-sum-month" id="sticky-month-total">0원</span>
+          <span class="save-status" id="save-status">자동 저장됨</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 월별 캘린더 -->
+    <section id="view-calendar" class="view hidden">
+      <div class="card">
+        <div class="date-bar">
+          <button class="icon-btn" id="cal-prev-month" aria-label="이전 달">‹</button>
+          <div class="date-center">
+            <span class="date-label" id="cal-month-label"></span>
+            <div class="badge-row">
+              <span class="badge" id="cal-total-badge"></span>
+              <button class="mini-btn" id="cal-unit-btn" type="button">원 단위로 보기</button>
+            </div>
+          </div>
+          <button class="icon-btn" id="cal-next-month" aria-label="다음 달">›</button>
+        </div>
+        <div class="month-pills" id="cal-month-pills"></div>
+      </div>
+
+      <div class="card" style="margin-top: 12px; padding: 14px 8px;">
+        <div class="cal-weekdays">
+          <span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+        </div>
+        <div class="cal-grid" id="cal-grid"></div>
+        <div class="cal-sum-row">
+          <span class="slots-sub">주황=주유 · 파란점=정비/수리</span>
+          <span class="val" id="cal-month-total" style="font-size: 14px; font-weight: 800;">수익 0원</span>
+        </div>
+        <div class="stats-grid three" style="margin-top: 8px; padding: 0 4px;">
+          <div class="stat-box">
+            <div class="stat-label">이달 기름값</div>
+            <div class="stat-val neg" id="cal-fuel-sum">0원</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">정비·수리</div>
+            <div class="stat-val neg" id="cal-maint-sum">0원</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">순수익</div>
+            <div class="stat-val pos" id="cal-net-sum">0원</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 차계부 (정기 유지비·수리·주유) -->
+    <section id="view-expense" class="view hidden">
+      <div class="card">
+        <div class="date-bar">
+          <button class="icon-btn" id="exp-prev-month" aria-label="이전 달">‹</button>
+          <div class="date-center">
+            <span class="date-label" id="exp-month-label"></span>
+            <span class="badge" id="exp-badge"></span>
+          </div>
+          <button class="icon-btn" id="exp-next-month" aria-label="다음 달">›</button>
+        </div>
+        <div class="month-pills" id="exp-month-pills"></div>
+      </div>
+
+      <div class="card hero-card" style="margin-top: 12px;">
+        <div class="hero-top">
+          <div>
+            <div class="hero-caption">이번 달 차량 총 지출</div>
+            <div class="hero-amount"><span id="exp-total">0</span><span class="hero-unit">원</span></div>
+          </div>
+          <div class="hero-count" id="exp-count">0건</div>
+        </div>
+        <div class="stats-grid three">
+          <div class="stat-box">
+            <div class="stat-label">기름값</div>
+            <div class="stat-val neg" id="exp-fuel-total">0원</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">정기(오일·타이어)</div>
+            <div class="stat-val" id="exp-periodic-total">0원</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">수리·기타</div>
+            <div class="stat-val" id="exp-repair-total">0원</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 12px;">
+        <h2 class="section-title">정기 지출 · 수리 내역 추가</h2>
+        <div class="form-grid">
+          <div class="chip-group" id="maint-cat-group">
+            <button class="chip band selected" data-mcat="oil" type="button">엔진오일</button>
+            <button class="chip band" data-mcat="tire" type="button">타이어</button>
+            <button class="chip band" data-mcat="repair" type="button">수리</button>
+            <button class="chip band" data-mcat="consumable" type="button">소모품</button>
+            <button class="chip band" data-mcat="etc" type="button">세차·기타</button>
+          </div>
+          <div class="form-two">
+            <input class="field" id="maint-date" type="date" aria-label="지출 날짜">
+            <input class="field" id="maint-amount" type="number" inputmode="numeric" placeholder="금액 (원)">
+          </div>
+          <input class="field" id="maint-memo" type="text" placeholder="내용·정비소·주행거리 (예: 12만km 합성유 교체)">
+          <button class="btn" id="maint-add-btn" type="button">내역 저장</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 12px;">
+        <h2 class="section-title">이달 주유 내역</h2>
+        <div class="list-table" id="exp-fuel-list"></div>
+      </div>
+
+      <div class="card" style="margin-top: 12px;">
+        <h2 class="section-title">이달 정비·수리 내역</h2>
+        <div class="list-table" id="exp-maint-list"></div>
+      </div>
+    </section>
+
+    <!-- 월간 합산 -->
+    <section id="view-monthly" class="view hidden">
+      <div class="card">
+        <div class="date-bar">
+          <button class="icon-btn" id="prev-month" aria-label="이전 달">‹</button>
+          <div class="date-center">
+            <span class="date-label" id="month-label"></span>
+            <span class="badge" id="month-days-badge"></span>
+          </div>
+          <button class="icon-btn" id="next-month" aria-label="다음 달">›</button>
+        </div>
+        <div class="month-pills" id="monthly-month-pills"></div>
+      </div>
+
+      <div class="card hero-card" style="margin-top: 12px;">
+        <div class="hero-top">
+          <div>
+            <div class="hero-caption">한 달 순수익 (수익 − 지출)</div>
+            <div class="hero-amount"><span id="month-net">0</span><span class="hero-unit">원</span></div>
+          </div>
+          <div class="hero-count" id="month-count">0건</div>
+        </div>
+        <div class="stats-grid three">
+          <div class="stat-box">
+            <div class="stat-label">출동 총수익</div>
+            <div class="stat-val pos" id="month-total">0원</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">기름값</div>
+            <div class="stat-val neg" id="month-fuel-exp">0원</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">정비·수리</div>
+            <div class="stat-val neg" id="month-maint-exp">0원</div>
+          </div>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">기본 단가 합</div>
+            <div class="stat-val" id="month-base">0원</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">할증 합</div>
+            <div class="stat-val" id="month-surcharge">0원</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 12px;">
+        <h2 class="section-title">종류별 합계</h2>
+        <div class="list-table" id="month-by-type"></div>
+      </div>
+
+      <div class="card" style="margin-top: 12px;">
+        <h2 class="section-title">시간대별 건수</h2>
+        <div class="list-table" id="month-by-band"></div>
+      </div>
+
+      <div class="card" style="margin-top: 12px;">
+        <h2 class="section-title">날짜별 내역</h2>
+        <div class="list-table" id="month-days-list"></div>
+      </div>
+
+      <div class="card" style="margin-top: 12px;">
+        <h2 class="section-title">저장된 달별 합계</h2>
+        <div class="list-table" id="saved-months-list"></div>
+      </div>
+
+      <div class="btn-row" style="margin-top: 12px;">
+        <button class="btn secondary" id="copy-month-btn" type="button">요약 텍스트 보기</button>
+        <a class="btn secondary" id="download-csv-btn" href="#" download="tow-settlement.csv">CSV 저장</a>
+      </div>
+      <div class="card hidden" id="summary-text-card" style="margin-top: 10px;">
+        <div class="slots-sub" style="margin-bottom: 8px;">길게 눌러서 복사해 써</div>
+        <textarea class="field" id="summary-textarea" readonly rows="12" style="resize: vertical; font-size: 13px; line-height: 1.5;"></textarea>
+      </div>
+    </section>
+
+    <!-- 유가·기준 -->
+    <section id="view-settings" class="view hidden">
+      <div class="card">
+        <h2 class="section-title">급유 평균 유가 (3L 고정 계산)</h2>
+        <div class="fuel-form" id="fuel-form"></div>
+        <div class="note-box" style="margin-top: 12px;" id="fuel-updated-note"></div>
+        <div class="btn-row" style="margin-top: 12px;">
+          <button class="btn" id="save-fuel-btn" type="button">유가 저장</button>
+          <button class="btn secondary" id="reset-fuel-btn" type="button">기본 평균가</button>
+        </div>
+        <div class="btn-row" style="margin-top: 8px;">
+          <a class="btn secondary" href="prompt:오피넷 최신 평균 유가를 확인해서 출동 정산표 유가 설정을 업데이트해 줘.">최신 오피넷 유가 반영 요청</a>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 12px;">
+        <h2 class="section-title">평일 04:01 ~ 06:59 적용 기준</h2>
+        <div class="chip-group" id="dawn-rule-group">
+          <button class="chip band" data-rule="11000" type="button">심야 +11,000원<small>00:00~06:59</small></button>
+          <button class="chip band" data-rule="5500" type="button">야간 +5,500원<small>04:01~06:59</small></button>
+          <button class="chip band" data-rule="0" type="button">할증 없음<small>+0원</small></button>
+        </div>
+        <div class="note-box" style="margin-top: 10px;">
+          평일 00:00~04:00(+11,000원)과 07:00~20:59(+0원) 사이의 04:01~06:59 구간을 기본 심야(+11,000원)로 잡았어. 실제 기준이 다르면 위에서 바로 바꿀 수 있어.
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 12px;">
+        <h2 class="section-title">적용 중인 단가·할증표</h2>
+        <div class="list-table">
+          <div class="table-row"><span>기타단순 · 시동 · 급유 · 잠금</span><span class="val">12,500원</span></div>
+          <div class="table-row"><span class="muted">급유 추가 (3L 고정)</span><span class="val">리터당 유가 × 3</span></div>
+          <div class="table-row"><span>펑크</span><span class="val">17,100원</span></div>
+          <div class="table-row"><span>구난견인</span><span class="val">39,000원</span></div>
+          <div class="table-row"><span class="muted">셀프 / 돌리 추가</span><span class="val">+20,000원</span></div>
+          <div class="table-row"><span>평일(토 포함) 07:00~20:59</span><span class="val">+0원</span></div>
+          <div class="table-row"><span>평일(토 포함) 21:00~23:59</span><span class="val">+5,500원</span></div>
+          <div class="table-row"><span>평일(토 포함) 00:00~04:00</span><span class="val">+11,000원</span></div>
+          <div class="table-row"><span>일요일·빨간날 07:00~23:59</span><span class="val">+5,500원</span></div>
+          <div class="table-row"><span>일요일·빨간날 00:00~06:59</span><span class="val">+11,000원</span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const DEFAULT_FUEL = {
+        gasoline: 1807.35,
+        diesel: 1799.44,
+        premium: 2230.70,
+        lpg: 1177.96,
+        updated: '2026-12-25'
+      };
+
+      const FUEL_META = [
+        { id: 'gasoline', label: '휘발유' },
+        { id: 'diesel', label: '경유' },
+        { id: 'premium', label: '고급휘발유' },
+        { id: 'lpg', label: 'LPG' }
+      ];
+
+      const TYPES = [
+        { id: 'simple', label: '기타단순', short: '기타', base: 12500 },
+        { id: 'jump', label: '시동', short: '시동', base: 12500 },
+        { id: 'fuel', label: '급유', short: '급유', base: 12500 },
+        { id: 'lock', label: '잠금', short: '잠금', base: 12500 },
+        { id: 'tire', label: '펑크', short: '펑크', base: 17100 },
+        { id: 'tow', label: '구난견인', short: '구난견인', base: 39000 }
+      ];
+      const TYPE_MAP = Object.fromEntries(TYPES.map(t => [t.id, t]));
+
+      const MAINT_CATS = [
+        { id: 'oil', label: '엔진오일', group: 'periodic' },
+        { id: 'tire', label: '타이어', group: 'periodic' },
+        { id: 'repair', label: '수리', group: 'repair' },
+        { id: 'consumable', label: '소모품', group: 'periodic' },
+        { id: 'etc', label: '세차·기타', group: 'repair' }
+      ];
+      const MAINT_MAP = Object.fromEntries(MAINT_CATS.map(c => [c.id, c]));
+
+      const HOLIDAYS = {
+        '2026-01-01': '신정',
+        '2026-02-16': '설날 연휴',
+        '2026-02-17': '설날',
+        '2026-02-18': '설날 연휴',
+        '2026-03-01': '삼일절',
+        '2026-03-02': '대체공휴일(삼일절)',
+        '2026-05-01': '노동절',
+        '2026-05-05': '어린이날',
+        '2026-05-24': '부처님오신날',
+        '2026-05-25': '대체공휴일(부처님오신날)',
+        '2026-06-03': '지방선거일',
+        '2026-06-06': '현충일',
+        '2026-07-17': '제헌절',
+        '2026-08-15': '광복절',
+        '2026-08-17': '대체공휴일(광복절)',
+        '2026-09-24': '추석 연휴',
+        '2026-09-25': '추석',
+        '2026-09-26': '추석 연휴',
+        '2026-10-03': '개천절',
+        '2026-10-05': '대체공휴일(개천절)',
+        '2026-10-09': '한글날',
+        '2026-12-25': '크리스마스',
+        '2027-01-01': '신정',
+        '2027-02-06': '설날 연휴',
+        '2027-02-07': '설날',
+        '2027-02-08': '설날 연휴',
+        '2027-02-09': '대체공휴일(설날)',
+        '2027-03-01': '삼일절',
+        '2027-05-01': '노동절',
+        '2027-05-03': '대체공휴일(노동절)',
+        '2027-05-05': '어린이날',
+        '2027-05-13': '부처님오신날',
+        '2027-06-06': '현충일',
+        '2027-07-17': '제헌절',
+        '2027-07-19': '대체공휴일(제헌절)',
+        '2027-08-15': '광복절',
+        '2027-08-16': '대체공휴일(광복절)',
+        '2027-09-14': '추석 연휴',
+        '2027-09-15': '추석',
+        '2027-09-16': '추석 연휴',
+        '2027-10-03': '개천절',
+        '2027-10-04': '대체공휴일(개천절)',
+        '2027-10-09': '한글날',
+        '2027-10-11': '대체공휴일(한글날)',
+        '2027-12-25': '크리스마스',
+        '2027-12-27': '대체공휴일(크리스마스)'
+      };
+
+      const DOW_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
+      const DAY_PREFIX = 'tow_day_';
+      const FUEL_LOG_PREFIX = 'tow_fuel_log_';
+      const MAINT_KEY = 'tow_maint_items';
+      const FUEL_KEY = 'tow_fuel_prices';
+      const HOLIDAY_OVERRIDE_KEY = 'tow_holiday_overrides';
+      const DAWN_RULE_KEY = 'tow_dawn_rule';
+
+      let activeTab = 'daily';
+      let currentDate = todayStr();
+      let currentMonth = currentDate.slice(0, 7);
+      let openDetails = new Set();
+      let calExactWon = false;
+      let selectedMaintCat = 'oil';
+      // null = 오늘일 때 현재 시각 자동, 그 외엔 사용자가 직접 고른 시간대('day'|'night'|'dawn'|'hol_day'|'hol_dawn')
+      let entryBandChoice = null;
+
+      function pad(n) { return String(n).padStart(2, '0'); }
+      function todayStr() {
+        const now = new Date();
+        return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      }
+      function getNowHHMM() {
+        const now = new Date();
+        return `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      }
+      function parseDate(str) {
+        const [y, m, d] = str.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+      function addDays(str, delta) {
+        const d = parseDate(str);
+        d.setDate(d.getDate() + delta);
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      }
+      function addMonths(ym, delta) {
+        const [y, m] = ym.split('-').map(Number);
+        const d = new Date(y, m - 1 + delta, 1);
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+      }
+      function won(n) { return Math.round(n).toLocaleString('ko-KR'); }
+
+      function readJSON(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) { return fallback; }
+      }
+      function writeJSON(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+      }
+      function markSaved() {
+        const el = document.getElementById('save-status');
+        if (el) el.textContent = `✓ 저장됨 ${getNowHHMM()}`;
+      }
+
+      function getFuelPrices() {
+        const saved = readJSON(FUEL_KEY, null);
+        if (!saved) return { ...DEFAULT_FUEL };
+        return {
+          gasoline: Number(saved.gasoline) || DEFAULT_FUEL.gasoline,
+          diesel: Number(saved.diesel) || DEFAULT_FUEL.diesel,
+          premium: Number(saved.premium) || DEFAULT_FUEL.premium,
+          lpg: Number(saved.lpg) || DEFAULT_FUEL.lpg,
+          updated: saved.updated || DEFAULT_FUEL.updated
+        };
+      }
+      function getHolidayOverrides() { return readJSON(HOLIDAY_OVERRIDE_KEY, {}); }
+      function getDawnRule() {
+        try {
+          const v = localStorage.getItem(DAWN_RULE_KEY);
+          if (v === '0' || v === '5500' || v === '11000') return Number(v);
+        } catch (e) {}
+        return 11000;
+      }
+
+      function getFuelLog(dateStr) {
+        const saved = readJSON(FUEL_LOG_PREFIX + dateStr, null);
+        if (!saved) return { amount: 0, memo: '' };
+        return { amount: Number(saved.amount) || 0, memo: saved.memo || '' };
+      }
+      function saveFuelLog(dateStr, amount, memo) {
+        const amt = Math.max(0, Math.round(Number(amount) || 0));
+        if (amt === 0 && !(memo || '').trim()) {
+          try { localStorage.removeItem(FUEL_LOG_PREFIX + dateStr); } catch (e) {}
+        } else {
+          writeJSON(FUEL_LOG_PREFIX + dateStr, { amount: amt, memo: (memo || '').trim() });
+        }
+        markSaved();
+      }
+
+      function getMaintItems() {
+        const arr = readJSON(MAINT_KEY, []);
+        return Array.isArray(arr) ? arr : [];
+      }
+      function saveMaintItems(arr) {
+        writeJSON(MAINT_KEY, arr);
+        markSaved();
+      }
+
+      function getDayInfo(dateStr) {
+        const d = parseDate(dateStr);
+        const dow = d.getDay();
+        const isSun = dow === 0;
+        const holidayName = HOLIDAYS[dateStr] || '';
+        const overrides = getHolidayOverrides();
+        const hasOverride = Object.prototype.hasOwnProperty.call(overrides, dateStr);
+        const isHoliday = hasOverride ? Boolean(overrides[dateStr]) : (isSun || Boolean(holidayName));
+        let label = '';
+        if (isHoliday) {
+          if (hasOverride && !isSun && !holidayName) label = '휴일 (직접 지정)';
+          else if (isSun && holidayName) label = `일요일 · ${holidayName}`;
+          else if (isSun) label = '일요일 (휴일)';
+          else label = `${holidayName} (휴일)`;
+        } else {
+          if (hasOverride && (isSun || holidayName)) label = '평일 (직접 전환)';
+          else if (dow === 6) label = '평일 (토 포함)';
+          else label = '평일';
+        }
+        return { dow, dowName: DOW_NAMES[dow], isHoliday, holidayName, hasOverride, label };
+      }
+
+      function bandFromExactTime(hhmm, isHoliday) {
+        if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return null;
+        const [h, m] = hhmm.split(':').map(Number);
+        const mins = h * 60 + m;
+        if (isHoliday) return mins < 420 ? 'hol_dawn' : 'hol_day';
+        if (mins >= 420 && mins <= 1259) return 'day';
+        if (mins >= 1260 && mins <= 1439) return 'night';
+        if (mins <= 240) return 'dawn';
+        return 'dawn_gap';
+      }
+
+      function getCurrentBand(dateStr, isHoliday) {
+        if (dateStr === todayStr()) {
+          const det = bandFromExactTime(getNowHHMM(), isHoliday);
+          if (det) return det;
+        }
+        return isHoliday ? 'hol_day' : 'night';
+      }
+
+      function getTimeExtraForBand(bandKey, isHoliday) {
+        const dawnGap = getDawnRule();
+        if (isHoliday) {
+          if (bandKey === 'hol_dawn' || bandKey === 'dawn' || bandKey === 'dawn_gap') {
+            return { extra: 11000, label: '휴일 심야', key: 'hol_dawn' };
+          }
+          return { extra: 5500, label: '휴일 수당', key: 'hol_day' };
+        }
+        if (bandKey === 'day') return { extra: 0, label: '평일 주간', key: 'day' };
+        if (bandKey === 'night' || bandKey === 'hol_day') return { extra: 5500, label: '평일 야간', key: 'night' };
+        if (bandKey === 'dawn_gap') return { extra: dawnGap, label: '평일 새벽(04~07)', key: 'dawn_gap' };
+        return { extra: 11000, label: '평일 심야', key: 'dawn' };
+      }
+
+      function getBandsForDay(isHoliday) {
+        const dawnEarly = getDawnRule();
+        if (isHoliday) {
+          return [
+            { id: 'hol_day', label: '주간·야간', sub: '07:00~23:59 (+5,500)' },
+            { id: 'hol_dawn', label: '심야·새벽', sub: '00:00~06:59 (+11,000)' }
+          ];
+        }
+        const earlySub = dawnEarly === 11000
+          ? '00:00~06:59 (+11,000)'
+          : `00~04 (+1.1만) · 04~07 (+${won(dawnEarly)})`;
+        return [
+          { id: 'day', label: '주간', sub: '07:00~20:59 (+0)' },
+          { id: 'night', label: '야간', sub: '21:00~23:59 (+5,500)' },
+          { id: 'dawn', label: '심야', sub: earlySub }
+        ];
+      }
+
+      function getDefaultSlot(idx, isHoliday, dateStr) {
+        return {
+          id: idx + 1,
+          type: '',
+          band: getCurrentBand(dateStr || currentDate, isHoliday),
+          exactTime: '',
+          fuelType: 'gasoline',
+          selfDolly: false,
+          memo: ''
+        };
+      }
+
+      function loadDay(dateStr) {
+        const info = getDayInfo(dateStr);
+        const saved = readJSON(DAY_PREFIX + dateStr, null);
+        if (!saved || !Array.isArray(saved.slots)) {
+          return {
+            count: 10,
+            slots: Array.from({ length: 10 }, (_, i) => getDefaultSlot(i, info.isHoliday, dateStr))
+          };
+        }
+        const count = Math.max(10, saved.count || saved.slots.length);
+        const slots = [];
+        for (let i = 0; i < count; i++) {
+          const s = saved.slots[i];
+          if (s) {
+            slots.push({
+              id: s.id || i + 1,
+              type: s.type || '',
+              band: s.band || getCurrentBand(dateStr, info.isHoliday),
+              exactTime: s.exactTime || '',
+              fuelType: s.fuelType || 'gasoline',
+              selfDolly: Boolean(s.selfDolly),
+              memo: s.memo || ''
+            });
+          } else {
+            slots.push(getDefaultSlot(i, info.isHoliday, dateStr));
+          }
+        }
+        return { count, slots };
+      }
+
+      function saveDay(dateStr, data) {
+        writeJSON(DAY_PREFIX + dateStr, data);
+        markSaved();
+      }
+
+      function calcSlot(slot, isHoliday, fuelPrices) {
+        if (!slot.type || !TYPE_MAP[slot.type]) {
+          return { filled: false, base: 0, timeExtra: 0, fuelExtra: 0, towExtra: 0, surcharge: 0, total: 0, bandKey: '', bandLabel: '', parts: [] };
+        }
+        const base = TYPE_MAP[slot.type].base;
+        let bandKey = slot.band;
+        if (slot.exactTime) {
+          const detected = bandFromExactTime(slot.exactTime, isHoliday);
+          if (detected) bandKey = detected;
+        }
+        const tInfo = getTimeExtraForBand(bandKey, isHoliday);
+        const timeExtra = tInfo.extra;
+        const bandLabel = tInfo.label;
+        bandKey = tInfo.key;
+
+        let fuelExtra = 0;
+        let towExtra = 0;
+        const parts = [`기본 ${won(base)}`];
+
+        if (slot.type === 'fuel') {
+          const fPrice = fuelPrices[slot.fuelType] || fuelPrices.gasoline;
+          fuelExtra = Math.round(fPrice * 3);
+          const fName = (FUEL_META.find(f => f.id === slot.fuelType) || FUEL_META[0]).label;
+          parts.push(`${fName} 3L ${won(fuelExtra)}`);
+        }
+        if (slot.type === 'tow' && slot.selfDolly) {
+          towExtra = 20000;
+          parts.push(`셀프·돌리 ${won(towExtra)}`);
+        }
+        parts.push(timeExtra > 0 ? `${bandLabel} ${won(timeExtra)}` : bandLabel);
+
+        const surcharge = timeExtra + fuelExtra + towExtra;
+        return { filled: true, base, timeExtra, fuelExtra, towExtra, surcharge, total: base + surcharge, bandKey, bandLabel, parts };
+      }
+
+      function getSavedMonths() {
+        const set = new Set();
+        set.add(todayStr().slice(0, 7));
+        set.add(currentMonth);
+        try {
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith(DAY_PREFIX)) {
+              const ym = k.slice(DAY_PREFIX.length, DAY_PREFIX.length + 7);
+              if (/^\d{4}-\d{2}$/.test(ym)) set.add(ym);
+            } else if (k && k.startsWith(FUEL_LOG_PREFIX)) {
+              const ym = k.slice(FUEL_LOG_PREFIX.length, FUEL_LOG_PREFIX.length + 7);
+              if (/^\d{4}-\d{2}$/.test(ym)) set.add(ym);
+            }
+          }
+        } catch (e) {}
+        getMaintItems().forEach(item => {
+          if (item.date && /^\d{4}-\d{2}/.test(item.date)) set.add(item.date.slice(0, 7));
+        });
+        return Array.from(set).sort().reverse();
+      }
+
+      function renderMonthPills(containerId, onSelect) {
+        const el = document.getElementById(containerId);
+        if (!el) return;
+        const months = getSavedMonths();
+        el.innerHTML = '';
+        months.forEach(ym => {
+          const [yy, mm] = ym.split('-').map(Number);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'month-pill' + (ym === currentMonth ? ' active' : '');
+          btn.textContent = `${String(yy).slice(2)}년 ${mm}월`;
+          btn.addEventListener('click', () => {
+            currentMonth = ym;
+            onSelect(ym);
+          });
+          el.appendChild(btn);
+        });
+      }
+
+      function gatherMonthData(ym) {
+        const fuelPrices = getFuelPrices();
+        const dayKeys = [];
+        const fuelDates = [];
+        try {
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith(DAY_PREFIX + ym + '-')) dayKeys.push(k.slice(DAY_PREFIX.length));
+            else if (k && k.startsWith(FUEL_LOG_PREFIX + ym + '-')) fuelDates.push(k.slice(FUEL_LOG_PREFIX.length));
+          }
+        } catch (e) {}
+        dayKeys.sort().reverse();
+        fuelDates.sort().reverse();
+
+        let totalBase = 0, totalSurcharge = 0, totalCount = 0, selfCount = 0, fuelExtraSum = 0, activeDays = 0;
+        const byType = Object.fromEntries(TYPES.map(t => [t.id, { count: 0, sum: 0 }]));
+        const byBand = { '평일 주간': 0, '평일 야간': 0, '평일 심야': 0, '평일 새벽(04~07)': 0, '휴일 수당': 0, '휴일 심야': 0 };
+        const days = [];
+        const dayFuelMap = {};
+        const fuelLogs = [];
+        let fuelSpendTotal = 0;
+
+        const csvRows = [['날짜', '구분', '번호', '종류', '시간대', '상세시각', '유종', '셀프돌리', '기본금', '시간할증', '급유3L', '셀프돌리할증', '합계', '메모']];
+
+        dayKeys.forEach(dateStr => {
+          const info = getDayInfo(dateStr);
+          const data = loadDay(dateStr);
+          let dCount = 0, dSum = 0;
+          data.slots.forEach((slot, idx) => {
+            const c = calcSlot(slot, info.isHoliday, fuelPrices);
+            if (!c.filled) return;
+            dCount++; dSum += c.total; totalCount++;
+            totalBase += c.base; totalSurcharge += c.surcharge;
+            byType[slot.type].count++; byType[slot.type].sum += c.total;
+            if (slot.type === 'tow' && slot.selfDolly) selfCount++;
+            if (slot.type === 'fuel') fuelExtraSum += c.fuelExtra;
+            byBand[c.bandLabel] = (byBand[c.bandLabel] || 0) + 1;
+            const fName = slot.type === 'fuel' ? (FUEL_META.find(f => f.id === slot.fuelType) || FUEL_META[0]).label : '';
+            csvRows.push([
+              dateStr, info.isHoliday ? '휴일' : '평일', idx + 1, TYPE_MAP[slot.type].label,
+              c.bandLabel, slot.exactTime || '', fName, (slot.type === 'tow' && slot.selfDolly) ? 'Y' : '',
+              c.base, c.timeExtra, c.fuelExtra, c.towExtra, c.total, (slot.memo || '').replace(/"/g, '""')
+            ]);
+          });
+          if (dCount > 0) {
+            activeDays++;
+            days.push({ dateStr, info, count: dCount, sum: dSum });
+          }
+        });
+
+        fuelDates.forEach(dateStr => {
+          const fl = getFuelLog(dateStr);
+          if (fl.amount > 0) {
+            fuelSpendTotal += fl.amount;
+            dayFuelMap[dateStr] = fl.amount;
+            fuelLogs.push({ dateStr, amount: fl.amount, memo: fl.memo });
+          }
+        });
+
+        const maintItems = getMaintItems()
+          .filter(x => x.date && x.date.startsWith(ym + '-'))
+          .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+        let maintPeriodicTotal = 0, maintRepairTotal = 0;
+        const maintDateSet = new Set();
+        maintItems.forEach(item => {
+          const amt = Number(item.amount) || 0;
+          const meta = MAINT_MAP[item.category] || MAINT_MAP.etc;
+          if (meta.group === 'periodic') maintPeriodicTotal += amt;
+          else maintRepairTotal += amt;
+          if (amt > 0) maintDateSet.add(item.date);
+        });
+
+        const maintTotal = maintPeriodicTotal + maintRepairTotal;
+        const revenue = totalBase + totalSurcharge;
+        const totalExpense = fuelSpendTotal + maintTotal;
+        const net = revenue - totalExpense;
+
+        return {
+          ym, totalBase, totalSurcharge, revenue, totalCount, selfCount, fuelExtraSum, activeDays,
+          byType, byBand, days, csvRows,
+          fuelLogs, dayFuelMap, fuelSpendTotal,
+          maintItems, maintPeriodicTotal, maintRepairTotal, maintTotal, maintDateSet,
+          totalExpense, net
+        };
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+      }
+
+      function renderDailyFuelCard() {
+        const fl = getFuelLog(currentDate);
+        const amtInput = document.getElementById('day-fuel-amount');
+        const memoInput = document.getElementById('day-fuel-memo');
+        amtInput.value = fl.amount > 0 ? String(fl.amount) : '';
+        memoInput.value = fl.memo || '';
+        const badge = document.getElementById('day-fuel-badge');
+        badge.textContent = fl.amount > 0 ? `주유 ${won(fl.amount)}원` : '미입력';
+      }
+
+      function getActiveEntryBand(dateStr, isHoliday) {
+        const isToday = dateStr === todayStr();
+        if (entryBandChoice && entryBandChoice !== 'auto') {
+          if (isHoliday) {
+            return (entryBandChoice === 'hol_dawn' || entryBandChoice === 'dawn') ? 'hol_dawn' : 'hol_day';
+          }
+          if (entryBandChoice === 'hol_dawn') return 'dawn';
+          if (entryBandChoice === 'hol_day') return 'night';
+          return entryBandChoice;
+        }
+        if (isToday) {
+          const det = bandFromExactTime(getNowHHMM(), isHoliday);
+          if (det) return det;
+        }
+        return isHoliday ? 'hol_day' : 'day';
+      }
+
+      function renderEntryBandBar(info) {
+        const isToday = currentDate === todayStr();
+        const activeKey = getActiveEntryBand(currentDate, info.isHoliday);
+        const modeBadge = document.getElementById('entry-mode-badge');
+        const labelEl = document.getElementById('entry-band-label');
+        const group = document.getElementById('entry-band-group');
+        group.innerHTML = '';
+
+        const isAuto = isToday && (entryBandChoice === null || entryBandChoice === 'auto');
+        if (isToday) {
+          labelEl.textContent = isAuto ? '입력 기준 (지금 시각 자동)' : '입력 기준 (직접 선택 중)';
+          modeBadge.textContent = isAuto ? `실시간 ${getNowHHMM()}` : '과거·수동 입력';
+          modeBadge.className = 'badge ' + (isAuto ? 'green' : 'amber');
+
+          const autoBtn = document.createElement('button');
+          autoBtn.type = 'button';
+          autoBtn.className = 'chip band' + (isAuto ? ' selected' : '');
+          const liveBand = getTimeExtraForBand(bandFromExactTime(getNowHHMM(), info.isHoliday), info.isHoliday);
+          autoBtn.innerHTML = `지금 자동<small>${liveBand.label} +${won(liveBand.extra)}</small>`;
+          autoBtn.addEventListener('click', () => {
+            entryBandChoice = 'auto';
+            renderDaily();
+          });
+          group.appendChild(autoBtn);
+        } else {
+          labelEl.textContent = '과거·다른 날 입력 — 시간대를 골라 눌러';
+          modeBadge.textContent = '수동 선택 모드';
+          modeBadge.className = 'badge amber';
+        }
+
+        const bands = getBandsForDay(info.isHoliday);
+        bands.forEach(b => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isSelected = !isAuto && activeKey === b.id;
+          btn.className = 'chip band' + (isSelected ? ' selected' : '');
+          btn.innerHTML = `${b.label}<small>${b.sub}</small>`;
+          btn.addEventListener('click', () => {
+            entryBandChoice = b.id;
+            renderDaily();
+          });
+          group.appendChild(btn);
+        });
+      }
+
+      function renderDaily() {
+        const info = getDayInfo(currentDate);
+        const fuelPrices = getFuelPrices();
+        const data = loadDay(currentDate);
+        const d = parseDate(currentDate);
+
+        document.getElementById('date-label').textContent =
+          `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 (${info.dowName})`;
+        document.getElementById('date-input').value = currentDate;
+
+        const badge = document.getElementById('day-type-badge');
+        badge.textContent = info.label;
+        badge.className = 'badge ' + (info.isHoliday ? 'holiday' : 'weekday');
+
+        const liveBandKey = getActiveEntryBand(currentDate, info.isHoliday);
+        const liveBandInfo = getTimeExtraForBand(liveBandKey, info.isHoliday);
+        const isToday = currentDate === todayStr();
+        const isAuto = isToday && (entryBandChoice === null || entryBandChoice === 'auto');
+        const liveBadge = document.getElementById('live-band-badge');
+        liveBadge.textContent = isAuto
+          ? `지금 ${getNowHHMM()} · ${liveBandInfo.label} +${won(liveBandInfo.extra)}`
+          : `선택됨 · ${liveBandInfo.label} +${won(liveBandInfo.extra)}`;
+        liveBadge.className = 'badge ' + (liveBandInfo.extra >= 11000 ? 'holiday' : (liveBandInfo.extra > 0 ? 'weekday' : ''));
+
+        document.getElementById('toggle-holiday-btn').textContent = info.isHoliday ? '평일로 전환' : '휴일로 전환';
+
+        renderDailyFuelCard();
+        renderEntryBandBar(info);
+
+        let dayBase = 0, daySurcharge = 0, dayCount = 0;
+        const typeCounts = Object.fromEntries(TYPES.map(t => [t.id, 0]));
+        const bands = getBandsForDay(info.isHoliday);
+        const listEl = document.getElementById('slots-list');
+        listEl.innerHTML = '';
+
+        data.slots.forEach((slot, idx) => {
+          const calc = calcSlot(slot, info.isHoliday, fuelPrices);
+          if (calc.filled) {
+            dayBase += calc.base;
+            daySurcharge += calc.surcharge;
+            dayCount++;
+            typeCounts[slot.type]++;
+          }
+
+          const card = document.createElement('div');
+          card.className = 'slot' + (calc.filled ? ' filled' : '');
+
+          const head = document.createElement('div');
+          head.className = 'slot-head';
+          head.innerHTML = `
+            <span class="slot-num">출동 #${idx + 1}</span>
+            <div class="slot-right">
+              <span class="slot-price${calc.filled ? '' : ' empty'}">${calc.filled ? won(calc.total) + '원' : '비어 있음'}</span>
+              ${calc.filled ? `<button class="clear-btn" data-clear="${idx}" type="button">지우기</button>` : ''}
+            </div>
+          `;
+          card.appendChild(head);
+
+          const previewBandKey = calc.filled ? calc.bandKey : liveBandKey;
+          const previewExtra = getTimeExtraForBand(previewBandKey, info.isHoliday).extra;
+          const typeRow = document.createElement('div');
+          typeRow.className = 'chip-group types';
+          TYPES.forEach(t => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'chip' + (slot.type === t.id ? ' selected' : '');
+            const shownPrice = t.base + previewExtra;
+            const suffix = t.id === 'fuel' ? '+' : '';
+            btn.innerHTML = `${t.short}<small>${won(shownPrice)}${suffix}</small>`;
+            btn.addEventListener('click', () => {
+              const latest = loadDay(currentDate);
+              const wasFilled = Boolean(latest.slots[idx].type);
+              if (latest.slots[idx].type === t.id) {
+                latest.slots[idx].type = '';
+              } else {
+                latest.slots[idx].type = t.id;
+                if (!wasFilled) latest.slots[idx].band = getActiveEntryBand(currentDate, info.isHoliday);
+              }
+              saveDay(currentDate, latest);
+              renderDaily();
+            });
+            typeRow.appendChild(btn);
+          });
+          card.appendChild(typeRow);
+
+          if (calc.filled) {
+            const bandRow = document.createElement('div');
+            bandRow.className = 'chip-group';
+            bands.forEach(b => {
+              const active = (calc.bandKey === b.id) || (b.id === 'dawn' && calc.bandKey === 'dawn_gap');
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'chip band' + (active ? ' selected' : '');
+              btn.innerHTML = `${b.label}<small>${b.sub}</small>`;
+              btn.addEventListener('click', () => {
+                const latest = loadDay(currentDate);
+                latest.slots[idx].band = b.id;
+                latest.slots[idx].exactTime = '';
+                saveDay(currentDate, latest);
+                renderDaily();
+              });
+              bandRow.appendChild(btn);
+            });
+            card.appendChild(bandRow);
+
+            if (slot.type === 'fuel') {
+              const extra = document.createElement('div');
+              extra.className = 'extra-row';
+              extra.innerHTML = `<span class="extra-label">급유 유종 선택 (3L 고정 할증)</span>`;
+              const fg = document.createElement('div');
+              fg.className = 'chip-group';
+              FUEL_META.forEach(f => {
+                const p3 = Math.round((fuelPrices[f.id] || 0) * 3);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'chip band accent-amber' + (slot.fuelType === f.id ? ' selected' : '');
+                btn.innerHTML = `${f.label}<small>+${won(p3)}원</small>`;
+                btn.addEventListener('click', () => {
+                  const latest = loadDay(currentDate);
+                  latest.slots[idx].fuelType = f.id;
+                  saveDay(currentDate, latest);
+                  renderDaily();
+                });
+                fg.appendChild(btn);
+              });
+              extra.appendChild(fg);
+              card.appendChild(extra);
+            }
+
+            if (slot.type === 'tow') {
+              const extra = document.createElement('div');
+              extra.className = 'extra-row';
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'chip accent-green' + (slot.selfDolly ? ' selected' : '');
+              btn.innerHTML = `셀프 / 돌리 추가 ${slot.selfDolly ? '✓ 적용됨' : ''}<small>+20,000원</small>`;
+              btn.addEventListener('click', () => {
+                const latest = loadDay(currentDate);
+                latest.slots[idx].selfDolly = !latest.slots[idx].selfDolly;
+                saveDay(currentDate, latest);
+                renderDaily();
+              });
+              extra.appendChild(btn);
+              card.appendChild(extra);
+            }
+
+            const brk = document.createElement('div');
+            brk.className = 'breakdown-line';
+            brk.textContent = calc.parts.join(' · ') + (slot.exactTime ? ` (${slot.exactTime})` : '') + (slot.memo ? ` · ${slot.memo}` : '');
+            card.appendChild(brk);
+
+            const detailKey = `${currentDate}-${idx}`;
+            const isOpen = openDetails.has(detailKey);
+            const toggle = document.createElement('button');
+            toggle.type = 'button';
+            toggle.className = 'detail-toggle';
+            toggle.textContent = isOpen ? '시각·메모 접기 ▴' : '정확한 시각·메모 입력 ▾';
+            toggle.addEventListener('click', () => {
+              if (openDetails.has(detailKey)) openDetails.delete(detailKey);
+              else openDetails.add(detailKey);
+              renderDaily();
+            });
+            card.appendChild(toggle);
+
+            if (isOpen) {
+              const fields = document.createElement('div');
+              fields.className = 'detail-fields';
+
+              const tInput = document.createElement('input');
+              tInput.type = 'time';
+              tInput.className = 'field';
+              tInput.value = slot.exactTime || '';
+              tInput.setAttribute('aria-label', '출동 시각');
+              tInput.addEventListener('change', () => {
+                const latest = loadDay(currentDate);
+                latest.slots[idx].exactTime = tInput.value;
+                const det = bandFromExactTime(tInput.value, info.isHoliday);
+                if (det) latest.slots[idx].band = det;
+                saveDay(currentDate, latest);
+                renderDaily();
+              });
+
+              const mInput = document.createElement('input');
+              mInput.type = 'text';
+              mInput.className = 'field';
+              mInput.placeholder = '메모 (차종·장소 등)';
+              mInput.value = slot.memo || '';
+              mInput.addEventListener('change', () => {
+                const latest = loadDay(currentDate);
+                latest.slots[idx].memo = mInput.value.trim();
+                saveDay(currentDate, latest);
+              });
+
+              fields.appendChild(tInput);
+              fields.appendChild(mInput);
+              card.appendChild(fields);
+            }
+          }
+
+          listEl.appendChild(card);
+        });
+
+        listEl.querySelectorAll('[data-clear]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-clear'));
+            const latest = loadDay(currentDate);
+            latest.slots[idx] = getDefaultSlot(idx, info.isHoliday, currentDate);
+            saveDay(currentDate, latest);
+            renderDaily();
+          });
+        });
+
+        document.getElementById('day-total').textContent = won(dayBase + daySurcharge);
+        document.getElementById('day-count').textContent = `${dayCount}건`;
+        document.getElementById('day-base').textContent = `${won(dayBase)}원`;
+        document.getElementById('day-surcharge').textContent = `${won(daySurcharge)}원`;
+        document.getElementById('slots-sub').textContent = isAuto
+          ? `현재 ${data.slots.length}칸 · 버튼 금액은 지금(${getNowHHMM()}) 기준`
+          : `현재 ${data.slots.length}칸 · 버튼 금액은 ${liveBandInfo.label} 기준`;
+
+        const md = gatherMonthData(currentDate.slice(0, 7));
+        const [, mm] = currentDate.split('-').map(Number);
+        document.getElementById('sticky-day-label').textContent = `${d.getMonth() + 1}/${d.getDate()} 일일 합산 · ${dayCount}건`;
+        document.getElementById('sticky-day-total').textContent = `${won(dayBase + daySurcharge)}원`;
+        document.getElementById('sticky-month-label').textContent = `${mm}월 누적 · ${md.totalCount}건`;
+        document.getElementById('sticky-month-total').textContent = `${won(md.revenue)}원`;
+
+        const catEl = document.getElementById('day-cat-summary');
+        catEl.innerHTML = TYPES.map(t => {
+          const c = typeCounts[t.id];
+          return `<span class="cat-pill${c > 0 ? ' nonzero' : ''}">${t.short} ${c}</span>`;
+        }).join('');
+      }
+
+      function formatCalAmount(amount) {
+        if (calExactWon) return won(amount);
+        if (amount >= 10000) {
+          const man = amount / 10000;
+          const fixed = man >= 100 ? Math.round(man).toString() : (Math.round(man * 10) / 10).toString();
+          return `${fixed}만`;
+        }
+        return won(amount);
+      }
+
+      function renderCalendar() {
+        const [y, m] = currentMonth.split('-').map(Number);
+        document.getElementById('cal-month-label').textContent = `${y}년 ${m}월`;
+        document.getElementById('cal-unit-btn').textContent = calExactWon ? '만 단위로 보기' : '원 단위로 보기';
+
+        const md = gatherMonthData(currentMonth);
+        const daySumMap = {};
+        md.days.forEach(item => { daySumMap[item.dateStr] = item.sum; });
+
+        document.getElementById('cal-total-badge').textContent = `${md.activeDays}일 · ${md.totalCount}건`;
+        document.getElementById('cal-month-total').textContent = `수익 ${won(md.revenue)}원`;
+        document.getElementById('cal-fuel-sum').textContent = `${won(md.fuelSpendTotal)}원`;
+        document.getElementById('cal-maint-sum').textContent = `${won(md.maintTotal)}원`;
+        const netEl = document.getElementById('cal-net-sum');
+        netEl.textContent = `${won(md.net)}원`;
+        netEl.className = 'stat-val ' + (md.net < 0 ? 'neg' : 'pos');
+
+        const firstDay = new Date(y, m - 1, 1).getDay();
+        const daysInMonth = new Date(y, m, 0).getDate();
+        const today = todayStr();
+
+        const grid = document.getElementById('cal-grid');
+        grid.innerHTML = '';
+
+        for (let i = 0; i < firstDay; i++) {
+          const empty = document.createElement('div');
+          empty.className = 'cal-cell empty';
+          grid.appendChild(empty);
+        }
+
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dateStr = `${y}-${pad(m)}-${pad(day)}`;
+          const info = getDayInfo(dateStr);
+          const amt = daySumMap[dateStr] || 0;
+          const fuelAmt = md.dayFuelMap[dateStr] || 0;
+          const hasMaint = md.maintDateSet.has(dateStr);
+
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.className = 'cal-cell'
+            + (amt > 0 || fuelAmt > 0 || hasMaint ? ' has-data' : '')
+            + (dateStr === today ? ' today' : '');
+
+          const numWrap = document.createElement('span');
+          numWrap.className = 'cal-num-wrap' + (info.isHoliday ? ' hol' : '');
+          const num = document.createElement('span');
+          num.className = 'cal-num' + (info.isHoliday ? ' holiday' : '');
+          num.textContent = String(day);
+          numWrap.appendChild(num);
+          if (hasMaint) {
+            const dot = document.createElement('span');
+            dot.className = 'cal-dot-maint';
+            numWrap.appendChild(dot);
+          }
+          cell.appendChild(numWrap);
+
+          if (amt > 0) {
+            const amtEl = document.createElement('span');
+            amtEl.className = 'cal-amt';
+            amtEl.textContent = formatCalAmount(amt);
+            cell.appendChild(amtEl);
+          }
+
+          if (fuelAmt > 0) {
+            const fuelEl = document.createElement('span');
+            fuelEl.className = 'cal-fuel';
+            fuelEl.textContent = `주유${formatCalAmount(fuelAmt)}`;
+            cell.appendChild(fuelEl);
+          }
+
+          cell.addEventListener('click', () => {
+            currentDate = dateStr;
+            currentMonth = dateStr.slice(0, 7);
+            entryBandChoice = currentDate === todayStr() ? 'auto' : null;
+            switchTab('daily');
+          });
+          grid.appendChild(cell);
+        }
+
+        renderMonthPills('cal-month-pills', () => renderCalendar());
+      }
+
+      function renderExpense() {
+        const [y, m] = currentMonth.split('-').map(Number);
+        document.getElementById('exp-month-label').textContent = `${y}년 ${m}월`;
+        const md = gatherMonthData(currentMonth);
+        const totalItems = md.fuelLogs.length + md.maintItems.length;
+        document.getElementById('exp-badge').textContent = `주유 ${md.fuelLogs.length} · 정비 ${md.maintItems.length}`;
+        document.getElementById('exp-total').textContent = won(md.totalExpense);
+        document.getElementById('exp-count').textContent = `${totalItems}건`;
+        document.getElementById('exp-fuel-total').textContent = `${won(md.fuelSpendTotal)}원`;
+        document.getElementById('exp-periodic-total').textContent = `${won(md.maintPeriodicTotal)}원`;
+        document.getElementById('exp-repair-total').textContent = `${won(md.maintRepairTotal)}원`;
+
+        const dateInp = document.getElementById('maint-date');
+        if (!dateInp.value) dateInp.value = currentDate;
+
+        renderMonthPills('exp-month-pills', () => renderExpense());
+
+        // 이달 주유 내역
+        const fuelList = document.getElementById('exp-fuel-list');
+        if (md.fuelLogs.length === 0) {
+          fuelList.innerHTML = `<div class="empty-state">이달 주유 기록이 없어. 입력 탭에서 넣으면 자동으로 모여.</div>`;
+        } else {
+          fuelList.innerHTML = '';
+          md.fuelLogs.forEach(item => {
+            const d = parseDate(item.dateStr);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'day-row';
+            btn.innerHTML = `
+              <div class="day-row-left">
+                <div class="day-row-title">${d.getMonth() + 1}월 ${d.getDate()}일 <span class="badge amber">주유</span></div>
+                <div class="day-row-meta">${item.memo || '눌러서 수정'}</div>
+              </div>
+              <span class="day-row-total neg">-${won(item.amount)}원</span>
+            `;
+            btn.addEventListener('click', () => {
+              currentDate = item.dateStr;
+              entryBandChoice = currentDate === todayStr() ? 'auto' : null;
+              switchTab('daily');
+            });
+            fuelList.appendChild(btn);
+          });
+        }
+
+        // 이달 정비·수리 내역
+        const maintList = document.getElementById('exp-maint-list');
+        if (md.maintItems.length === 0) {
+          maintList.innerHTML = `<div class="empty-state">이달 정비·수리 내역이 없어.</div>`;
+        } else {
+          maintList.innerHTML = '';
+          md.maintItems.forEach(item => {
+            const meta = MAINT_MAP[item.category] || MAINT_MAP.etc;
+            const d = parseDate(item.date);
+            const row = document.createElement('div');
+            row.className = 'day-row';
+            row.style.cursor = 'default';
+            const left = document.createElement('div');
+            left.className = 'day-row-left';
+            left.innerHTML = `
+              <div class="day-row-title">${d.getMonth() + 1}월 ${d.getDate()}일 <span class="badge weekday">${meta.label}</span></div>
+              <div class="day-row-meta"></div>
+            `;
+            left.querySelector('.day-row-meta').textContent = item.memo || '메모 없음';
+
+            const right = document.createElement('div');
+            right.className = 'slot-right';
+            const amtSpan = document.createElement('span');
+            amtSpan.className = 'day-row-total neg';
+            amtSpan.textContent = `-${won(item.amount)}원`;
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'clear-btn danger';
+            delBtn.textContent = '삭제';
+            delBtn.addEventListener('click', () => {
+              const all = getMaintItems().filter(x => x.id !== item.id);
+              saveMaintItems(all);
+              showToast('내역 삭제됨');
+              renderExpense();
+            });
+            right.appendChild(amtSpan);
+            right.appendChild(delBtn);
+
+            row.appendChild(left);
+            row.appendChild(right);
+            maintList.appendChild(row);
+          });
+        }
+      }
+
+      function renderMonthlyClean() {
+        const [y, m] = currentMonth.split('-').map(Number);
+        document.getElementById('month-label').textContent = `${y}년 ${m}월`;
+
+        const md = gatherMonthData(currentMonth);
+        document.getElementById('month-days-badge').textContent = `${md.activeDays}일 기록`;
+        document.getElementById('month-net').textContent = won(md.net);
+        document.getElementById('month-count').textContent = `${md.totalCount}건`;
+        document.getElementById('month-total').textContent = `${won(md.revenue)}원`;
+        document.getElementById('month-fuel-exp').textContent = `${won(md.fuelSpendTotal)}원`;
+        document.getElementById('month-maint-exp').textContent = `${won(md.maintTotal)}원`;
+        document.getElementById('month-base').textContent = `${won(md.totalBase)}원`;
+        document.getElementById('month-surcharge').textContent = `${won(md.totalSurcharge)}원`;
+
+        const byTypeEl = document.getElementById('month-by-type');
+        byTypeEl.innerHTML = TYPES.map(t => {
+          const r = md.byType[t.id];
+          return `<div class="table-row"><span>${t.label} <span class="muted">${r.count}건</span></span><span class="val">${won(r.sum)}원</span></div>`;
+        }).join('') + `
+          <div class="table-row"><span class="muted">├ 셀프·돌리 추가</span><span class="val">${md.selfCount}건 (${won(md.selfCount * 20000)}원)</span></div>
+          <div class="table-row"><span class="muted">└ 급유 3L 할증 합</span><span class="val">${won(md.fuelExtraSum)}원</span></div>
+        `;
+
+        const byBandEl = document.getElementById('month-by-band');
+        byBandEl.innerHTML = Object.entries(md.byBand)
+          .filter(([label, cnt]) => cnt > 0 || label !== '평일 새벽(04~07)')
+          .map(([label, cnt]) => `<div class="table-row"><span>${label}</span><span class="val">${cnt}건</span></div>`)
+          .join('');
+
+        const daysListEl = document.getElementById('month-days-list');
+        if (md.days.length === 0) {
+          daysListEl.innerHTML = `<div class="empty-state">아직 이 달에 기록된 출동이 없어.</div>`;
+        } else {
+          daysListEl.innerHTML = '';
+          md.days.forEach(item => {
+            const d = parseDate(item.dateStr);
+            const fuelAmt = md.dayFuelMap[item.dateStr] || 0;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'day-row';
+            btn.innerHTML = `
+              <div class="day-row-left">
+                <div class="day-row-title">
+                  ${d.getMonth() + 1}월 ${d.getDate()}일 (${item.info.dowName})
+                  <span class="badge ${item.info.isHoliday ? 'holiday' : 'weekday'}">${item.info.isHoliday ? '휴일' : '평일'}</span>
+                  ${fuelAmt > 0 ? `<span class="badge amber">주유 ${won(fuelAmt)}</span>` : ''}
+                </div>
+                <div class="day-row-meta">${item.count}건 출동 · 눌러서 수정</div>
+              </div>
+              <span class="day-row-total">${won(item.sum)}원</span>
+            `;
+            btn.addEventListener('click', () => {
+              currentDate = item.dateStr;
+              entryBandChoice = currentDate === todayStr() ? 'auto' : null;
+              switchTab('daily');
+            });
+            daysListEl.appendChild(btn);
+          });
+        }
+
+        const csvContent = '\uFEFF' + md.csvRows.map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+        const dl = document.getElementById('download-csv-btn');
+        dl.download = `출동정산_${currentMonth}.csv`;
+        dl.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csvContent);
+
+        renderMonthPills('monthly-month-pills', () => renderMonthlyClean());
+
+        const savedEl = document.getElementById('saved-months-list');
+        const allMonths = getSavedMonths();
+        const rows = allMonths.map(ym => ({ ym, data: gatherMonthData(ym) }))
+          .filter(x => x.data.totalCount > 0 || x.data.totalExpense > 0 || x.ym === currentMonth);
+        if (rows.length === 0) {
+          savedEl.innerHTML = `<div class="empty-state">아직 저장된 달이 없어.</div>`;
+        } else {
+          savedEl.innerHTML = '';
+          rows.forEach(({ ym, data }) => {
+            const [yy, mm] = ym.split('-').map(Number);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'day-row';
+            btn.innerHTML = `
+              <div class="day-row-left">
+                <div class="day-row-title">${yy}년 ${mm}월 ${ym === currentMonth ? '<span class="badge weekday">선택됨</span>' : ''}</div>
+                <div class="day-row-meta">출동 ${won(data.revenue)} · 지출 ${won(data.totalExpense)}</div>
+              </div>
+              <span class="day-row-total ${data.net < 0 ? 'neg' : ''}">${won(data.net)}원</span>
+            `;
+            btn.addEventListener('click', () => {
+              currentMonth = ym;
+              renderMonthlyClean();
+            });
+            savedEl.appendChild(btn);
+          });
+        }
+      }
+
+      function renderSettings() {
+        const fuel = getFuelPrices();
+        const form = document.getElementById('fuel-form');
+        form.innerHTML = '';
+        FUEL_META.forEach(f => {
+          const row = document.createElement('div');
+          row.className = 'fuel-item';
+          row.innerHTML = `
+            <label for="fuel-${f.id}">${f.label} (원/L)</label>
+            <input id="fuel-${f.id}" class="field" type="number" step="0.01" inputmode="decimal" value="${fuel[f.id]}">
+            <span class="fuel-3l" id="fuel-3l-${f.id}">3L ${won(fuel[f.id] * 3)}원</span>
+          `;
+          form.appendChild(row);
+          const inp = row.querySelector('input');
+          inp.addEventListener('input', () => {
+            const val = Number(inp.value) || 0;
+            document.getElementById(`fuel-3l-${f.id}`).textContent = `3L ${won(val * 3)}원`;
+          });
+        });
+
+        document.getElementById('fuel-updated-note').textContent =
+          `기준일: ${fuel.updated} (초기값은 오피넷 전국 주유소 평균 판매가). 급유 건에는 입력한 리터당 가격 × 3L 금액을 반올림해 할증으로 더해.`;
+
+        const curRule = String(getDawnRule());
+        document.querySelectorAll('#dawn-rule-group .chip').forEach(btn => {
+          btn.classList.toggle('selected', btn.getAttribute('data-rule') === curRule);
+        });
+      }
+
+      function switchTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          const on = b.getAttribute('data-tab') === tab;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        document.getElementById('view-daily').classList.toggle('hidden', tab !== 'daily');
+        document.getElementById('view-calendar').classList.toggle('hidden', tab !== 'calendar');
+        document.getElementById('view-expense').classList.toggle('hidden', tab !== 'expense');
+        document.getElementById('view-monthly').classList.toggle('hidden', tab !== 'monthly');
+        document.getElementById('view-settings').classList.toggle('hidden', tab !== 'settings');
+
+        if (tab === 'daily') renderDaily();
+        else if (tab === 'calendar') renderCalendar();
+        else if (tab === 'expense') renderExpense();
+        else if (tab === 'monthly') renderMonthlyClean();
+        else renderSettings();
+      }
+
+      // Events
+      document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.getAttribute('data-tab'))));
+
+      document.getElementById('prev-day').addEventListener('click', () => {
+        currentDate = addDays(currentDate, -1);
+        currentMonth = currentDate.slice(0, 7);
+        entryBandChoice = currentDate === todayStr() ? 'auto' : null;
+        renderDaily();
+      });
+      document.getElementById('next-day').addEventListener('click', () => {
+        currentDate = addDays(currentDate, 1);
+        currentMonth = currentDate.slice(0, 7);
+        entryBandChoice = currentDate === todayStr() ? 'auto' : null;
+        renderDaily();
+      });
+      document.getElementById('today-btn').addEventListener('click', () => {
+        currentDate = todayStr();
+        currentMonth = currentDate.slice(0, 7);
+        entryBandChoice = 'auto';
+        renderDaily();
+      });
+      document.getElementById('date-input').addEventListener('change', (e) => {
+        if (e.target.value) {
+          currentDate = e.target.value;
+          currentMonth = currentDate.slice(0, 7);
+          entryBandChoice = currentDate === todayStr() ? 'auto' : null;
+          renderDaily();
+        }
+      });
+
+      document.getElementById('toggle-holiday-btn').addEventListener('click', () => {
+        const info = getDayInfo(currentDate);
+        const overrides = getHolidayOverrides();
+        overrides[currentDate] = !info.isHoliday;
+        writeJSON(HOLIDAY_OVERRIDE_KEY, overrides);
+        showToast(!info.isHoliday ? '휴일로 전환했어' : '평일로 전환했어');
+        renderDaily();
+      });
+
+      // Fuel log events
+      document.getElementById('day-fuel-amount').addEventListener('input', (e) => {
+        const amt = Number(e.target.value) || 0;
+        const memo = document.getElementById('day-fuel-memo').value;
+        saveFuelLog(currentDate, amt, memo);
+        document.getElementById('day-fuel-badge').textContent = amt > 0 ? `주유 ${won(amt)}원` : '미입력';
+      });
+      document.getElementById('day-fuel-memo').addEventListener('change', (e) => {
+        const amt = Number(document.getElementById('day-fuel-amount').value) || 0;
+        saveFuelLog(currentDate, amt, e.target.value);
+      });
+      document.getElementById('day-fuel-clear').addEventListener('click', () => {
+        saveFuelLog(currentDate, 0, '');
+        renderDailyFuelCard();
+        showToast('오늘 주유 기록 지움');
+      });
+      document.querySelectorAll('[data-fuel-add]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const add = Number(btn.getAttribute('data-fuel-add')) || 0;
+          const cur = Number(document.getElementById('day-fuel-amount').value) || 0;
+          const next = cur + add;
+          const memo = document.getElementById('day-fuel-memo').value;
+          saveFuelLog(currentDate, next, memo);
+          renderDailyFuelCard();
+          showToast(`주유 ${won(next)}원 저장됨`);
+        });
+      });
+
+      document.getElementById('add-slot-btn').addEventListener('click', () => {
+        const info = getDayInfo(currentDate);
+        const latest = loadDay(currentDate);
+        latest.slots.push(getDefaultSlot(latest.slots.length, info.isHoliday, currentDate));
+        latest.count = latest.slots.length;
+        saveDay(currentDate, latest);
+        renderDaily();
+        showToast(`출동 #${latest.slots.length} 추가됨`);
+      });
+
+      document.getElementById('add-five-btn').addEventListener('click', () => {
+        const info = getDayInfo(currentDate);
+        const latest = loadDay(currentDate);
+        for (let i = 0; i < 5; i++) latest.slots.push(getDefaultSlot(latest.slots.length, info.isHoliday, currentDate));
+        latest.count = latest.slots.length;
+        saveDay(currentDate, latest);
+        renderDaily();
+        showToast(`출동 칸 5개 추가 (총 ${latest.slots.length}칸)`);
+      });
+
+      // Calendar events
+      document.getElementById('cal-prev-month').addEventListener('click', () => { currentMonth = addMonths(currentMonth, -1); renderCalendar(); });
+      document.getElementById('cal-next-month').addEventListener('click', () => { currentMonth = addMonths(currentMonth, 1); renderCalendar(); });
+      document.getElementById('cal-unit-btn').addEventListener('click', () => { calExactWon = !calExactWon; renderCalendar(); });
+
+      // Expense events
+      document.getElementById('exp-prev-month').addEventListener('click', () => { currentMonth = addMonths(currentMonth, -1); renderExpense(); });
+      document.getElementById('exp-next-month').addEventListener('click', () => { currentMonth = addMonths(currentMonth, 1); renderExpense(); });
+      document.querySelectorAll('#maint-cat-group .chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedMaintCat = btn.getAttribute('data-mcat');
+          document.querySelectorAll('#maint-cat-group .chip').forEach(b => b.classList.toggle('selected', b === btn));
+        });
+      });
+      document.getElementById('maint-add-btn').addEventListener('click', () => {
+        const dateVal = document.getElementById('maint-date').value || todayStr();
+        const amt = Math.round(Number(document.getElementById('maint-amount').value) || 0);
+        const memo = document.getElementById('maint-memo').value.trim();
+        if (amt <= 0) { showToast('금액을 입력해 줘'); return; }
+        const items = getMaintItems();
+        items.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, date: dateVal, category: selectedMaintCat, amount: amt, memo });
+        saveMaintItems(items);
+        document.getElementById('maint-amount').value = '';
+        document.getElementById('maint-memo').value = '';
+        currentMonth = dateVal.slice(0, 7);
+        showToast('정비·수리 내역 저장됨');
+        renderExpense();
+      });
+
+      // Monthly events
+      document.getElementById('prev-month').addEventListener('click', () => { currentMonth = addMonths(currentMonth, -1); renderMonthlyClean(); });
+      document.getElementById('next-month').addEventListener('click', () => { currentMonth = addMonths(currentMonth, 1); renderMonthlyClean(); });
+
+      document.getElementById('copy-month-btn').addEventListener('click', () => {
+        const card = document.getElementById('summary-text-card');
+        const ta = document.getElementById('summary-textarea');
+        const md = gatherMonthData(currentMonth);
+        const lines = [
+          `[${currentMonth} 출동·차계부 정산 요약]`,
+          `총 출동: ${md.totalCount}건 (${md.activeDays}일)`,
+          `출동 총수익: ${won(md.revenue)}원 (기본 ${won(md.totalBase)} / 할증 ${won(md.totalSurcharge)})`,
+          `총 지출: ${won(md.totalExpense)}원 (기름값 ${won(md.fuelSpendTotal)} / 정기 ${won(md.maintPeriodicTotal)} / 수리·기타 ${won(md.maintRepairTotal)})`,
+          `순수익: ${won(md.net)}원`,
+          '',
+          ...TYPES.map(t => `- ${t.label}: ${md.byType[t.id].count}건 (${won(md.byType[t.id].sum)}원)`),
+          `- 셀프·돌리 추가: ${md.selfCount}건 (${won(md.selfCount * 20000)}원)`,
+          `- 급유 3L 할증 합: ${won(md.fuelExtraSum)}원`
+        ];
+        ta.value = lines.join('\n');
+        const willOpen = card.classList.contains('hidden');
+        card.classList.toggle('hidden', !willOpen);
+        document.getElementById('copy-month-btn').textContent = willOpen ? '요약 텍스트 닫기' : '요약 텍스트 보기';
+        if (willOpen) { ta.focus(); ta.select(); }
+      });
+
+      // Settings events
+      document.getElementById('save-fuel-btn').addEventListener('click', () => {
+        const updated = {
+          gasoline: Number(document.getElementById('fuel-gasoline').value) || DEFAULT_FUEL.gasoline,
+          diesel: Number(document.getElementById('fuel-diesel').value) || DEFAULT_FUEL.diesel,
+          premium: Number(document.getElementById('fuel-premium').value) || DEFAULT_FUEL.premium,
+          lpg: Number(document.getElementById('fuel-lpg').value) || DEFAULT_FUEL.lpg,
+          updated: todayStr()
+        };
+        writeJSON(FUEL_KEY, updated);
+        showToast('유가 저장 완료!');
+        renderSettings();
+      });
+
+      document.getElementById('reset-fuel-btn').addEventListener('click', () => {
+        writeJSON(FUEL_KEY, { ...DEFAULT_FUEL });
+        showToast('2026-12-25 오피넷 평균가로 복원했어');
+        renderSettings();
+      });
+
+      document.querySelectorAll('#dawn-rule-group .chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = btn.getAttribute('data-rule');
+          try { localStorage.setItem(DAWN_RULE_KEY, val); } catch (e) {}
+          showToast('04:01~06:59 기준 변경 완료');
+          renderSettings();
+        });
+      });
+
+      // Init + 1분마다 현재 시각 할증 자동 갱신
+      renderDaily();
+      setInterval(() => {
+        if (activeTab === 'daily' && currentDate === todayStr() && (entryBandChoice === null || entryBandChoice === 'auto')) renderDaily();
+      }, 60000);
+    })();
+  </script>
+
+  <script>
+    // PWA 서비스워커 등록 (network-first, localStorage는 건드리지 않음)
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>
