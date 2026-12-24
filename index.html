@@ -29,6 +29,9 @@
       --green-soft: rgba(24, 121, 78, 0.12);
       --blue: #1D5BD6;
       --blue-soft: rgba(29, 91, 214, 0.12);
+      --money: #B37400;
+      --money-soft: rgba(245, 184, 0, 0.18);
+      --money-border: #D49400;
       --radius-card: 20px;
       --radius-part: 12px;
       --shadow-sheet: 0 8px 28px rgba(0, 0, 0, 0.14);
@@ -40,8 +43,8 @@
         --card: #1B1D22;
         --fill: rgba(255, 255, 255, 0.08);
         --text: #F4F5F7;
-        --quiet: #B0B5C0;
-        --faint: #7E8490;
+        --quiet: #9EA5B2;
+        --faint: #6E7480;
         --key: #F4F5F7;
         --on-key: #111214;
         --red: #FF6B6E;
@@ -52,6 +55,9 @@
         --green-soft: rgba(76, 195, 138, 0.18);
         --blue: #6EA1FF;
         --blue-soft: rgba(110, 161, 255, 0.18);
+        --money: #FFD43B;
+        --money-soft: rgba(255, 212, 59, 0.16);
+        --money-border: #FFD43B;
       }
     }
 
@@ -230,31 +236,33 @@
     }
 
     .hero-caption {
-      font-size: 13px;
+      font-size: 12.5px;
+      font-weight: 600;
       color: var(--quiet);
       margin-bottom: 4px;
     }
 
     .hero-amount {
-      font-size: 32px;
-      font-weight: 800;
-      line-height: 1.1;
-      letter-spacing: -0.025em;
+      font-size: 38px;
+      font-weight: 900;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      color: var(--money);
     }
 
     .hero-unit {
       font-size: 18px;
-      font-weight: 600;
+      font-weight: 700;
       color: var(--quiet);
-      margin-left: 3px;
+      margin-left: 4px;
     }
 
     .hero-count {
-      font-size: 14px;
-      font-weight: 700;
+      font-size: 15px;
+      font-weight: 800;
       color: var(--text);
       background: var(--fill);
-      padding: 8px 12px;
+      padding: 8px 13px;
       border-radius: 12px;
       white-space: nowrap;
     }
@@ -275,10 +283,10 @@
       padding: 10px 11px;
     }
 
-    .stat-label { font-size: 11.5px; color: var(--quiet); }
-    .stat-val { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .stat-label { font-size: 11px; font-weight: 500; color: var(--quiet); }
+    .stat-val { font-size: 16px; font-weight: 800; margin-top: 3px; color: var(--money); }
     .stat-val.neg { color: var(--red); }
-    .stat-val.pos { color: var(--green); }
+    .stat-val.pos { color: var(--money); }
 
     .cat-summary {
       display: flex;
@@ -329,8 +337,8 @@
       padding: 2px 4px;
     }
 
-    .slots-title { font-size: 15px; font-weight: 700; }
-    .slots-sub { font-size: 12px; color: var(--quiet); }
+    .slots-title { font-size: 16.5px; font-weight: 800; }
+    .slots-sub { font-size: 11.5px; font-weight: 500; color: var(--quiet); }
 
     .slots-list {
       display: flex;
@@ -348,7 +356,7 @@
     }
 
     .slot.filled {
-      box-shadow: inset 0 0 0 1.5px rgba(128, 134, 145, 0.22);
+      box-shadow: inset 0 0 0 1.5px var(--money-border);
     }
 
     .slot-head {
@@ -358,10 +366,10 @@
       gap: 8px;
     }
 
-    .slot-num { font-size: 13px; font-weight: 700; color: var(--quiet); }
+    .slot-num { font-size: 13px; font-weight: 800; color: var(--text); }
     .slot-right { display: flex; align-items: center; gap: 8px; }
-    .slot-price { font-size: 16px; font-weight: 800; color: var(--text); }
-    .slot-price.empty { font-size: 13px; font-weight: 500; color: var(--faint); }
+    .slot-price { font-size: 19px; font-weight: 900; color: var(--money); letter-spacing: -0.02em; }
+    .slot-price.empty { font-size: 12px; font-weight: 500; color: var(--faint); }
 
     .clear-btn {
       appearance: none;
@@ -390,14 +398,14 @@
 
     .chip {
       appearance: none;
-      border: 0;
+      border: 1.5px solid transparent;
       background: var(--fill);
       color: var(--text);
       font: inherit;
       font-size: 13px;
-      font-weight: 600;
-      min-height: 44px;
-      padding: 6px 10px;
+      font-weight: 800;
+      min-height: 46px;
+      padding: 6px 6px;
       border-radius: 12px;
       cursor: pointer;
       display: flex;
@@ -406,15 +414,19 @@
       justify-content: center;
       line-height: 1.25;
       text-align: center;
-      transition: transform 120ms ease-out, background 150ms ease-out, color 150ms ease-out;
+      transition: transform 120ms ease-out, background 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
     }
 
-    .chip small { font-size: 11px; font-weight: 500; opacity: 0.72; margin-top: 2px; }
-    .chip.selected { background: var(--key); color: var(--on-key); }
-    .chip.selected small { opacity: 0.82; }
-    .chip.band { flex: 1; min-width: 88px; }
-    .chip.accent-green.selected { background: var(--green); color: #FFFFFF; }
-    .chip.accent-amber.selected { background: var(--amber); color: #FFFFFF; }
+    .chip small { font-size: 11.5px; font-weight: 700; color: var(--money); opacity: 0.95; margin-top: 2px; }
+    .chip.selected { background: var(--money-soft); color: var(--text); border-color: var(--money-border); }
+    .chip.selected small { color: var(--money); font-weight: 800; opacity: 1; }
+    .chip.band { flex: 1; min-width: 88px; font-weight: 700; }
+    .chip.band.selected { background: var(--key); color: var(--on-key); border-color: transparent; }
+    .chip.band.selected small { color: var(--on-key); opacity: 0.85; font-weight: 600; }
+    .chip.accent-green.selected { background: var(--green); color: #FFFFFF; border-color: transparent; }
+    .chip.accent-green.selected small { color: #FFFFFF; opacity: 0.9; }
+    .chip.accent-amber.selected { background: var(--amber); color: #111214; border-color: transparent; }
+    .chip.accent-amber.selected small { color: #111214; opacity: 0.85; }
 
     .extra-row {
       display: flex;
@@ -493,10 +505,10 @@
       padding: 5px 0;
       font-size: 14px;
     }
-    .table-row .muted { color: var(--quiet); font-size: 13px; }
-    .table-row .val { font-weight: 700; white-space: nowrap; }
+    .table-row .muted { color: var(--quiet); font-size: 12.5px; font-weight: 500; }
+    .table-row .val { font-size: 15px; font-weight: 800; color: var(--money); white-space: nowrap; }
     .table-row .val.neg { color: var(--red); }
-    .table-row .val.pos { color: var(--green); }
+    .table-row .val.pos { color: var(--money); }
 
     .day-row {
       appearance: none;
@@ -517,8 +529,8 @@
 
     .day-row-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
     .day-row-title { font-size: 14.5px; font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .day-row-meta { font-size: 12px; color: var(--quiet); }
-    .day-row-total { font-size: 15.5px; font-weight: 800; white-space: nowrap; }
+    .day-row-meta { font-size: 12px; color: var(--quiet); font-weight: 500; }
+    .day-row-total { font-size: 16.5px; font-weight: 900; color: var(--money); white-space: nowrap; }
     .day-row-total.neg { color: var(--red); }
 
     .month-pills {
@@ -619,9 +631,9 @@
     }
 
     .cal-amt {
-      font-size: 10px;
-      font-weight: 700;
-      color: var(--text);
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--money);
       line-height: 1.1;
       letter-spacing: -0.03em;
       white-space: nowrap;
@@ -679,7 +691,7 @@
       line-height: 1.5;
     }
 
-    .section-title { font-size: 16px; font-weight: 700; margin: 0 0 10px; }
+    .section-title { font-size: 17px; font-weight: 800; margin: 0 0 10px; }
     .empty-state { text-align: center; padding: 20px 12px; color: var(--quiet); font-size: 14px; }
 
     .form-grid { display: flex; flex-direction: column; gap: 10px; }
@@ -688,8 +700,9 @@
     .sticky-sum {
       position: sticky;
       bottom: calc(10px + env(safe-area-inset-bottom));
-      background: var(--key);
-      color: var(--on-key);
+      background: #1B1E26;
+      color: #F4F5F7;
+      border: 1px solid rgba(255, 212, 59, 0.35);
       border-radius: 16px;
       padding: 12px 16px;
       display: flex;
@@ -701,11 +714,11 @@
       z-index: 15;
     }
     .sticky-sum-left { display: flex; flex-direction: column; gap: 2px; }
-    .sticky-sum-label { font-size: 11px; opacity: 0.72; }
-    .sticky-sum-val { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+    .sticky-sum-label { font-size: 11px; font-weight: 500; color: #B0B5C0; }
+    .sticky-sum-val { font-size: 21px; font-weight: 900; letter-spacing: -0.02em; color: #FFD43B; }
     .sticky-sum-right { text-align: right; display: flex; flex-direction: column; gap: 2px; }
-    .sticky-sum-month { font-size: 14px; font-weight: 700; }
-    .save-status { font-size: 11px; opacity: 0.78; }
+    .sticky-sum-month { font-size: 15px; font-weight: 800; color: #FFD43B; }
+    .save-status { font-size: 11px; color: #9EA5B2; }
 
     .toast {
       position: fixed;
