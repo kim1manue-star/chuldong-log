@@ -1654,13 +1654,22 @@
 
         const safetyExtra = slot.safety ? 11000 : 0;
         const tollExtra = Math.max(0, Number(slot.toll) || 0);
+        let dispatchExtra = 0;
+        const rawDKm = Math.max(0, Number(slot.dispatchKm) || 0);
+        const capDKm = Math.min(50, rawDKm);
+        const overDKm = Math.max(0, capDKm - 10);
+        if (overDKm > 0) {
+          dispatchExtra = Math.round(overDKm * 770);
+        }
+        const dLabel = Number.isInteger(overDKm) ? String(overDKm) : overDKm.toFixed(1);
 
         if (tMeta.fixed) {
           const parts = [base === 0 ? '정액 0원 (할증 없음)' : `정액 ${won(base)}원 (할증 없음)`];
+          if (dispatchExtra > 0) parts.push(`출동거리 초과 ${dLabel}km ${won(dispatchExtra)}${rawDKm > 50 ? '(50km 상한)' : ''}`);
           if (safetyExtra > 0) parts.push(`안전조치비 ${won(safetyExtra)}`);
           if (tollExtra > 0) parts.push(`통행료 ${won(tollExtra)}`);
-          const surcharge = safetyExtra + tollExtra;
-          return { filled: true, fixed: true, base, timeExtra: 0, fuelExtra: 0, towExtra: 0, safetyExtra, tollExtra, surcharge, total: base + surcharge, bandKey, bandLabel: '할증 없음(고정)', parts };
+          const surcharge = dispatchExtra + safetyExtra + tollExtra;
+          return { filled: true, fixed: true, base, timeExtra: 0, fuelExtra: 0, towExtra: 0, distExtra: 0, directCalcAmt: 0, directFinalAmt: 0, directIsCustom: false, overKmVal: 0, dispatchExtra, safetyExtra, tollExtra, surcharge, total: base + surcharge, bandKey, bandLabel: '할증 없음(고정)', parts };
         }
 
         const timeExtra = tInfo.extra;
@@ -1704,13 +1713,7 @@
         }
         if (safetyExtra > 0) parts.push(`안전조치비 ${won(safetyExtra)}`);
         if (tollExtra > 0) parts.push(`통행료 ${won(tollExtra)}`);
-        let dispatchExtra = 0;
-        const rawDKm = Math.max(0, Number(slot.dispatchKm) || 0);
-        const capDKm = Math.min(50, rawDKm);
-        const overDKm = Math.max(0, capDKm - 10);
-        if (overDKm > 0) {
-          dispatchExtra = Math.round(overDKm * 770);
-          const dLabel = Number.isInteger(overDKm) ? String(overDKm) : overDKm.toFixed(1);
+        if (dispatchExtra > 0) {
           parts.push(`출동거리 초과 ${dLabel}km ${won(dispatchExtra)}${rawDKm > 50 ? '(50km 상한)' : ''}`);
         }
         parts.push(timeExtra > 0 ? `${bandLabel} ${won(timeExtra)}` : bandLabel);
@@ -2362,7 +2365,7 @@
               card.appendChild(extra);
             }
 
-            if (!calc.fixed) {
+            {
               const dBox = document.createElement('div');
               dBox.className = 'extra-row';
               dBox.innerHTML = '<span class="extra-label">출동거리 (10km 초과 · 최대 50km · +770원/km)</span>';
