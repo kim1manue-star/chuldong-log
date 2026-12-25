@@ -3800,10 +3800,12 @@
           const dd = loadDay(ds);
           const hol = getDayInfo(ds).isHoliday;
           let cnt = 0, tot = 0, dir = 0;
+          const typeCounts = {};
           dd.slots.forEach(s => {
             const c = calcSlot(s, hol, fp);
             if (!c.filled) return;
             cnt++; tot += c.total; dir += (c.directFinalAmt || 0);
+            typeCounts[s.type] = (typeCounts[s.type] || 0) + 1;
           });
           const fl = getFuelLog(ds);
           const fAmt = Math.max(0, Number(fl.amount) || 0);
@@ -3816,7 +3818,7 @@
           });
           const mSum = maints.reduce((a, b) => a + (Number(b.amount) || 0), 0);
           monthDirect += dir;
-          dayMap[d] = { ds, hol, cnt, tot, net: Math.round(tot * 0.75), dir, fAmt, fCard, cats, mSum };
+          dayMap[d] = { ds, hol, cnt, tot, net: Math.round(tot * 0.75), dir, fAmt, fCard, cats, mSum, typeCounts };
         }
 
         const canvas = document.createElement('canvas');
@@ -3888,6 +3890,18 @@
           'etc': '#2563EB'
         };
 
+        const shortTypeMap = {
+          simple: '단순',
+          jump: '시동',
+          fuel: '급유',
+          lock: '잠금',
+          flat: '펑크',
+          tow: '견인',
+          cancel_after: '취소',
+          no_action: '미조치'
+        };
+        const typeOrder = ['jump', 'flat', 'tow', 'fuel', 'lock', 'simple', 'cancel_after', 'no_action'];
+
         for (let w = 0; w < numWeeks; w++) {
           for (let dow = 0; dow < 7; dow++) {
             const cellIdx = w * 7 + dow;
@@ -3906,73 +3920,139 @@
 
             if (!info) continue;
 
-            // Day number
+            // Day number (top-left)
             ctx.textAlign = 'left';
             ctx.font = `900 22px ${FONT_FAM}`;
             ctx.fillStyle = (dow === 0 || info.hol) ? '#DC2626' : (dow === 6 ? '#2563EB' : '#111827');
-            ctx.fillText(String(dNum), cx + 10, cy + 28);
+            ctx.fillText(String(dNum), cx + 9, cy + 27);
 
-            // Today pill
-            if (isToday) {
-              ctx.fillStyle = '#FFD43B';
-              cRoundRect(ctx, cx + cellW - 56, cy + 10, 46, 22, 6);
-              ctx.fill();
-              ctx.fillStyle = '#111827';
-              ctx.font = `900 13px ${FONT_FAM}`;
-              ctx.textAlign = 'center';
-              ctx.fillText('오늘', cx + cellW - 33, cy + 26);
-            } else if (info.cnt > 0) {
-              ctx.textAlign = 'right';
-              ctx.font = `800 14.5px ${FONT_FAM}`;
-              ctx.fillStyle = '#1D4ED8';
-              ctx.fillText(`${info.cnt}건`, cx + cellW - 10, cy + 26);
-            }
-
-            // Maintenance dots
+            // Maintenance dots right next to day number
             if (info.cats.length > 0) {
-              info.cats.slice(0, 5).forEach((cat, ci) => {
-                const dx = cx + 14 + ci * 14;
-                const dy = cy + 44;
+              info.cats.slice(0, 4).forEach((cat, ci) => {
+                const dx = cx + (dNum >= 10 ? 44 : 32) + ci * 12;
+                const dy = cy + 19;
                 ctx.beginPath();
-                ctx.arc(dx, dy, 5, 0, Math.PI * 2);
+                ctx.arc(dx, dy, 4.5, 0, Math.PI * 2);
                 ctx.fillStyle = catColors[cat] || '#2563EB';
                 ctx.fill();
               });
             }
 
-            // Amounts
-            let ly = cy + (info.cats.length > 0 ? 74 : 62);
-            if (info.tot > 0) {
-              ctx.textAlign = 'right';
-              ctx.font = `900 18px ${FONT_FAM}`;
+            // Today pill (top-right)
+            if (isToday) {
+              ctx.fillStyle = '#FFD43B';
+              cRoundRect(ctx, cx + cellW - 50, cy + 8, 42, 20, 6);
+              ctx.fill();
+              ctx.fillStyle = '#111827';
+              ctx.font = `900 12px ${FONT_FAM}`;
+              ctx.textAlign = 'center';
+              ctx.fillText('오늘', cx + cellW - 29, cy + 22);
+            }
+
+            // Dispatch type breakdown (ONLY types with count > 0, 2 items per row)
+            const activeTypes = [];
+            typeOrder.forEach(tk => {
+              const cVal = info.typeCounts[tk] || 0;
+              if (cVal > 0) activeTypes.push(`${shortTypeMap[tk]} ${cVal}`);
+            });
+            // Include any unexpected key safely
+            Object.keys(info.typeCounts).forEach(tk => {
+              if (!typeOrder.includes(tk) && info.typeCounts[tk] > 0) {
+                activeTypes.push(`${(TYPE_MAP[tk] && TYPE_MAP[tk].label) || tk} ${info.typeCounts[tk]}`);
+              }
+            });
+
+            // Reserve bottom block for totals (총 N건 / 수수료전 / 실수령 / 실비 / 주유·정비)
+            const hasExtraBottom = (info.fAmt > 0 || info.mSum > 0);
+            const hasDir = info.dir > 0;
+            const bottomH = (info.cnt > 0 ? 78 : 0) + (hasDir ? 18 : 0) + (hasExtraBottom ? 19 : 0);
+            let ty = cy + 48;
+            const maxTypeY = cy + cellH - bottomH - 6;
+
+            if (activeTypes.length > 0) {
+              const pairs = [];
+              for (let p = 0; p < activeTypes.length; p += 2) {
+                pairs.push(activeTypes.slice(p, p + 2).join(' · '));
+              }
+              const lineH = pairs.length >= 4 ? 16 : 18.5;
+              const tFont = pairs.length >= 4 ? 12 : 13;
+              ctx.textAlign = 'left';
+              ctx.font = `700 ${tFont}px ${FONT_FAM}`;
+              ctx.fillStyle = '#374151';
+              pairs.forEach(ln => {
+                if (ty <= maxTypeY) {
+                  ctx.fillText(cFitText(ctx, ln, cellW - 16), cx + 9, ty);
+                  ty += lineH;
+                }
+              });
+            }
+
+            // Bottom summary block with crisp divider line
+            if (info.cnt > 0) {
+              const divY = cy + cellH - bottomH + 2;
+              ctx.strokeStyle = '#E5E7EB';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(cx + 6, divY);
+              ctx.lineTo(cx + cellW - 6, divY);
+              ctx.stroke();
+
+              let by = divY + 18;
+              // Total count line
+              ctx.textAlign = 'left';
+              ctx.font = `900 13.5px ${FONT_FAM}`;
+              ctx.fillStyle = '#1D4ED8';
+              ctx.fillText(`총 ${info.cnt}건`, cx + 9, by);
+              by += 20;
+
+              // Gross total (수수료 전)
+              ctx.textAlign = 'left';
+              ctx.font = `700 11.5px ${FONT_FAM}`;
               ctx.fillStyle = '#92400E';
-              ctx.fillText(cFitText(ctx, `${won(info.tot)}`, cellW - 16), cx + cellW - 10, ly);
-              ly += 24;
-              ctx.font = `800 16px ${FONT_FAM}`;
-              ctx.fillStyle = '#166534';
-              ctx.fillText(cFitText(ctx, `${won(info.net)}`, cellW - 16), cx + cellW - 10, ly);
-              ly += 21;
-            }
-            if (info.dir > 0 && ly < cy + cellH - 22) {
+              ctx.fillText('전', cx + 9, by);
               ctx.textAlign = 'right';
-              ctx.font = `800 13.5px ${FONT_FAM}`;
-              ctx.fillStyle = '#6D28D9';
-              ctx.fillText(cFitText(ctx, `실비 ${won(info.dir)}`, cellW - 16), cx + cellW - 10, ly);
-              ly += 19;
-            }
-            if (info.fAmt > 0 && ly < cy + cellH - 12) {
+              ctx.font = `900 15.5px ${FONT_FAM}`;
+              ctx.fillStyle = '#92400E';
+              ctx.fillText(cFitText(ctx, `${won(info.tot)}`, cellW - 32), cx + cellW - 8, by);
+              by += 20;
+
+              // Net take-home (수수료 25% 뗀 금액 = 75%)
               ctx.textAlign = 'left';
-              ctx.font = `700 13px ${FONT_FAM}`;
-              ctx.fillStyle = info.fCard ? '#2563EB' : '#DC2626';
-              const fShort = info.fAmt >= 10000 ? `${Math.round(info.fAmt / 1000) / 10}만` : won(info.fAmt);
-              ctx.fillText(cFitText(ctx, info.fCard ? `카드 ${fShort}` : `주유 ${fShort}`, cellW - 16), cx + 10, cy + cellH - 28);
+              ctx.font = `700 11.5px ${FONT_FAM}`;
+              ctx.fillStyle = '#166534';
+              ctx.fillText('후', cx + 9, by);
+              ctx.textAlign = 'right';
+              ctx.font = `900 15.5px ${FONT_FAM}`;
+              ctx.fillStyle = '#166534';
+              ctx.fillText(cFitText(ctx, `${won(info.net)}`, cellW - 32), cx + cellW - 8, by);
+              by += 18;
+
+              if (hasDir) {
+                ctx.textAlign = 'right';
+                ctx.font = `800 12px ${FONT_FAM}`;
+                ctx.fillStyle = '#6D28D9';
+                ctx.fillText(cFitText(ctx, `실비 ${won(info.dir)}`, cellW - 14), cx + cellW - 8, by);
+              }
             }
-            if (info.mSum > 0) {
+
+            if (hasExtraBottom) {
+              const bits = [];
+              if (info.fAmt > 0) {
+                const fShort = info.fAmt >= 10000 ? `${Math.round(info.fAmt / 1000) / 10}만` : won(info.fAmt);
+                bits.push({ txt: info.fCard ? `카드${fShort}` : `주유${fShort}`, col: info.fCard ? '#2563EB' : '#DC2626' });
+              }
+              if (info.mSum > 0) {
+                const mShort = info.mSum >= 10000 ? `${Math.round(info.mSum / 1000) / 10}만` : won(info.mSum);
+                bits.push({ txt: `정비${mShort}`, col: '#B91C1C' });
+              }
+              let fx = cx + 9;
               ctx.textAlign = 'left';
-              ctx.font = `700 13px ${FONT_FAM}`;
-              ctx.fillStyle = '#B91C1C';
-              const mShort = info.mSum >= 10000 ? `${Math.round(info.mSum / 1000) / 10}만` : won(info.mSum);
-              ctx.fillText(cFitText(ctx, `정비 ${mShort}`, cellW - 16), cx + 10, cy + cellH - 10);
+              ctx.font = `700 11.5px ${FONT_FAM}`;
+              bits.forEach(b => {
+                ctx.fillStyle = b.col;
+                ctx.fillText(b.txt, fx, cy + cellH - 6);
+                fx += ctx.measureText(b.txt).width + 8;
+              });
             }
           }
         }
@@ -3980,8 +4060,8 @@
         // Bottom Legend
         const legY = A4_H - 76;
         const legs = [
-          { col: '#92400E', txt: '노란/갈색: 총액(수수료 전)' },
-          { col: '#166534', txt: '초록: 실수령(75%)' },
+          { col: '#92400E', txt: '전: 수수료 전 총액' },
+          { col: '#166534', txt: '후: 실수령(75%)' },
           { col: '#6D28D9', txt: '보라: 고객실비(별도)' },
           { col: '#DC2626', txt: '빨강: 내카드주유·정비(별도)' },
           { col: '#2563EB', txt: '파랑: 주유카드지원' },
