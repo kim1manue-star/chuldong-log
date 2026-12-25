@@ -3962,28 +3962,51 @@
               }
             });
 
-            // Reserve bottom block for totals (총 N건 / 수수료전 / 실수령 / 실비 / 주유·정비)
+            // Reserve bottom block for totals (dynamically sized for breathing room)
+            const activeCount = activeTypes.length;
             const hasExtraBottom = (info.fAmt > 0 || info.mSum > 0);
             const hasDir = info.dir > 0;
-            const bottomH = (info.cnt > 0 ? 78 : 0) + (hasDir ? 18 : 0) + (hasExtraBottom ? 19 : 0);
-            let ty = cy + 48;
-            const maxTypeY = cy + cellH - bottomH - 6;
+            const isPacked = (activeCount >= 5);
+            const bottomH = (info.cnt > 0 ? (isPacked ? 78 : 88) : 0) + (hasDir ? 20 : 0) + (hasExtraBottom ? 20 : 0);
+            const topStartY = cy + 36;
+            const availTypeH = Math.max(24, (cy + cellH - bottomH) - topStartY - 4);
 
-            if (activeTypes.length > 0) {
-              const pairs = [];
-              for (let p = 0; p < activeTypes.length; p += 2) {
-                pairs.push(activeTypes.slice(p, p + 2).join(' · '));
+            if (activeCount > 0) {
+              // 1~2개면 크게 1줄씩(또는 1줄 2개), 많을수록 2개씩 묶어서 자동 축소
+              let lines = [];
+              let tFont = 13;
+              if (activeCount === 1) {
+                lines = [activeTypes[0]];
+                tFont = Math.min(24, Math.floor(availTypeH * 0.42));
+              } else if (activeCount === 2) {
+                lines = activeTypes; // 한 줄에 하나씩 크고 시원하게
+                tFont = Math.min(20, Math.floor(availTypeH * 0.31));
+              } else if (activeCount === 3) {
+                lines = [activeTypes.slice(0, 2).join(' · '), activeTypes[2]];
+                tFont = Math.min(17.5, Math.floor(availTypeH * 0.28));
+              } else if (activeCount === 4) {
+                lines = [activeTypes.slice(0, 2).join(' · '), activeTypes.slice(2, 4).join(' · ')];
+                tFont = Math.min(16.5, Math.floor(availTypeH * 0.26));
+              } else if (activeCount <= 6) {
+                for (let p = 0; p < activeCount; p += 2) lines.push(activeTypes.slice(p, p + 2).join(' · '));
+                tFont = Math.min(14, Math.floor(availTypeH / (lines.length * 1.38)));
+              } else {
+                for (let p = 0; p < activeCount; p += 2) lines.push(activeTypes.slice(p, p + 2).join(' · '));
+                tFont = Math.min(12.5, Math.floor(availTypeH / (lines.length * 1.32)));
               }
-              const lineH = pairs.length >= 4 ? 16 : 18.5;
-              const tFont = pairs.length >= 4 ? 12 : 13;
-              ctx.textAlign = 'left';
-              ctx.font = `700 ${tFont}px ${FONT_FAM}`;
-              ctx.fillStyle = '#374151';
-              pairs.forEach(ln => {
-                if (ty <= maxTypeY) {
-                  ctx.fillText(cFitText(ctx, ln, cellW - 16), cx + 9, ty);
-                  ty += lineH;
-                }
+              tFont = Math.max(11.5, tFont);
+              const lineH = Math.round(tFont * 1.38);
+              const totalTextH = lines.length * lineH;
+              // Vertical center inside available space above totals
+              let ty = topStartY + Math.max(tFont + 2, Math.round((availTypeH - totalTextH) / 2) + tFont);
+
+              ctx.textAlign = activeCount === 1 ? 'center' : 'left';
+              ctx.font = `800 ${tFont}px ${FONT_FAM}`;
+              ctx.fillStyle = '#1F2937';
+              lines.forEach(ln => {
+                const tx = activeCount === 1 ? cx + cellW / 2 : cx + 10;
+                ctx.fillText(cFitText(ctx, ln, cellW - 18), tx, ty);
+                ty += lineH;
               });
             }
 
@@ -3991,45 +4014,49 @@
             if (info.cnt > 0) {
               const divY = cy + cellH - bottomH + 2;
               ctx.strokeStyle = '#E5E7EB';
-              ctx.lineWidth = 1;
+              ctx.lineWidth = 1.2;
               ctx.beginPath();
               ctx.moveTo(cx + 6, divY);
               ctx.lineTo(cx + cellW - 6, divY);
               ctx.stroke();
 
-              let by = divY + 18;
+              const cntFont = isPacked ? 13.5 : 15;
+              const amtFont = isPacked ? 15.5 : 18;
+              const lblFont = isPacked ? 11.5 : 12.5;
+              let by = divY + (isPacked ? 18 : 21);
+
               // Total count line
               ctx.textAlign = 'left';
-              ctx.font = `900 13.5px ${FONT_FAM}`;
+              ctx.font = `900 ${cntFont}px ${FONT_FAM}`;
               ctx.fillStyle = '#1D4ED8';
               ctx.fillText(`총 ${info.cnt}건`, cx + 9, by);
-              by += 20;
+              by += isPacked ? 20 : 23;
 
               // Gross total (수수료 전)
               ctx.textAlign = 'left';
-              ctx.font = `700 11.5px ${FONT_FAM}`;
+              ctx.font = `800 ${lblFont}px ${FONT_FAM}`;
               ctx.fillStyle = '#92400E';
               ctx.fillText('전', cx + 9, by);
               ctx.textAlign = 'right';
-              ctx.font = `900 15.5px ${FONT_FAM}`;
+              ctx.font = `900 ${amtFont}px ${FONT_FAM}`;
               ctx.fillStyle = '#92400E';
               ctx.fillText(cFitText(ctx, `${won(info.tot)}`, cellW - 32), cx + cellW - 8, by);
-              by += 20;
+              by += isPacked ? 20 : 23;
 
               // Net take-home (수수료 25% 뗀 금액 = 75%)
               ctx.textAlign = 'left';
-              ctx.font = `700 11.5px ${FONT_FAM}`;
+              ctx.font = `800 ${lblFont}px ${FONT_FAM}`;
               ctx.fillStyle = '#166534';
               ctx.fillText('후', cx + 9, by);
               ctx.textAlign = 'right';
-              ctx.font = `900 15.5px ${FONT_FAM}`;
+              ctx.font = `900 ${amtFont}px ${FONT_FAM}`;
               ctx.fillStyle = '#166534';
               ctx.fillText(cFitText(ctx, `${won(info.net)}`, cellW - 32), cx + cellW - 8, by);
-              by += 18;
+              by += isPacked ? 18 : 20;
 
               if (hasDir) {
                 ctx.textAlign = 'right';
-                ctx.font = `800 12px ${FONT_FAM}`;
+                ctx.font = `800 12.5px ${FONT_FAM}`;
                 ctx.fillStyle = '#6D28D9';
                 ctx.fillText(cFitText(ctx, `실비 ${won(info.dir)}`, cellW - 14), cx + cellW - 8, by);
               }
