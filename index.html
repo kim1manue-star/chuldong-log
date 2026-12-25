@@ -2889,6 +2889,7 @@
 
       function switchTab(tab) {
         activeTab = tab;
+        try { sessionStorage.setItem('tow_active_tab_v1', tab); } catch (e) {}
         document.querySelectorAll('.tab-btn').forEach(b => {
           const on = b.getAttribute('data-tab') === tab;
           b.classList.toggle('active', on);
@@ -4136,8 +4137,15 @@
       document.getElementById('save-calendar-img-btn').addEventListener('click', () => { try { generateCalendarA4Png(); } catch (err) { showToast('달력 생성 오류: ' + (err && err.message || err)); } });
       document.getElementById('save-monthly-img-btn').addEventListener('click', () => { try { generateMonthlyA4Png(); } catch (err) { showToast('월간 이미지 생성 오류: ' + (err && err.message || err)); } });
 
-      // Init + 1분마다 현재 시각 할증 자동 갱신
-      renderDaily();
+      // Init (새로고침해도 보던 탭 유지) + 1분마다 현재 시각 할증 자동 갱신
+      const _savedTab = (() => {
+        try { return sessionStorage.getItem('tow_active_tab_v1'); } catch (e) { return null; }
+      })();
+      if (_savedTab && ['daily', 'calendar', 'monthly', 'expense', 'settings'].includes(_savedTab) && _savedTab !== 'daily') {
+        switchTab(_savedTab);
+      } else {
+        renderDaily();
+      }
       setInterval(() => {
         if (activeTab === 'daily' && currentDate === todayStr() && (entryBandChoice === null || entryBandChoice === 'auto')) renderDaily();
       }, 60000);
