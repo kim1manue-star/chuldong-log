@@ -2108,42 +2108,6 @@
               card.appendChild(extra);
             }
 
-            if (!calc.fixed) {
-              const dBox = document.createElement('div');
-              dBox.className = 'extra-row';
-              dBox.innerHTML = '<span class="extra-label">출동거리 (10km 초과 · 최대 50km · +770원/km)</span>';
-              const dRow = document.createElement('div');
-              dRow.style.cssText = 'display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;';
-              const dInput = document.createElement('input');
-              dInput.type = 'number';
-              dInput.inputMode = 'decimal';
-              dInput.min = '0';
-              dInput.step = '0.1';
-              dInput.className = 'field';
-              dInput.style.background = 'var(--card)';
-              dInput.placeholder = '출동거리 (km)';
-              dInput.value = slot.dispatchKm > 0 ? String(slot.dispatchKm) : '';
-              dInput.setAttribute('aria-label', '출동거리 입력');
-              dInput.addEventListener('change', () => {
-                const latest = loadDay(currentDate);
-                latest.slots[idx].dispatchKm = Math.max(0, Number(dInput.value) || 0);
-                saveDay(currentDate, latest);
-                renderDaily();
-              });
-              const rKm = Math.max(0, Number(slot.dispatchKm) || 0);
-              const cKm = Math.min(50, rKm);
-              const oKm = Math.max(0, cKm - 10);
-              const dRes = document.createElement('span');
-              dRes.style.cssText = 'font-size:12px;font-weight:800;white-space:nowrap;color:' + (oKm > 0 ? 'var(--money)' : 'var(--quiet)') + ';';
-              dRes.textContent = oKm > 0
-                ? `+${won(Math.round(oKm * 770))}원${rKm > 50 ? ' (50km)' : ''}`
-                : '초과 없음';
-              dRow.appendChild(dInput);
-              dRow.appendChild(dRes);
-              dBox.appendChild(dRow);
-              card.appendChild(dBox);
-            }
-
             if (slot.type === 'tow') {
               const extra = document.createElement('div');
               extra.className = 'extra-row';
@@ -2287,6 +2251,42 @@
               extra.appendChild(directBox);
 
               card.appendChild(extra);
+            }
+
+            if (!calc.fixed) {
+              const dBox = document.createElement('div');
+              dBox.className = 'extra-row';
+              dBox.innerHTML = '<span class="extra-label">출동거리 (10km 초과 · 최대 50km · +770원/km)</span>';
+              const dRow = document.createElement('div');
+              dRow.style.cssText = 'display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;';
+              const dInput = document.createElement('input');
+              dInput.type = 'number';
+              dInput.inputMode = 'decimal';
+              dInput.min = '0';
+              dInput.step = '0.1';
+              dInput.className = 'field';
+              dInput.style.background = 'var(--card)';
+              dInput.placeholder = '출동거리 (km)';
+              dInput.value = slot.dispatchKm > 0 ? String(slot.dispatchKm) : '';
+              dInput.setAttribute('aria-label', '출동거리 입력');
+              dInput.addEventListener('change', () => {
+                const latest = loadDay(currentDate);
+                latest.slots[idx].dispatchKm = Math.max(0, Number(dInput.value) || 0);
+                saveDay(currentDate, latest);
+                renderDaily();
+              });
+              const rKm = Math.max(0, Number(slot.dispatchKm) || 0);
+              const cKm = Math.min(50, rKm);
+              const oKm = Math.max(0, cKm - 10);
+              const dRes = document.createElement('span');
+              dRes.style.cssText = 'font-size:12px;font-weight:800;white-space:nowrap;color:' + (oKm > 0 ? 'var(--money)' : 'var(--quiet)') + ';';
+              dRes.textContent = oKm > 0
+                ? `+${won(Math.round(oKm * 770))}원${rKm > 50 ? ' (50km)' : ''}`
+                : '초과 없음';
+              dRow.appendChild(dInput);
+              dRow.appendChild(dRes);
+              dBox.appendChild(dRow);
+              card.appendChild(dBox);
             }
 
             const hwy = document.createElement('div');
