@@ -859,6 +859,10 @@
           <span class="hero-net-label">실수령액 (회사 수수료 25% 제외)</span>
           <span class="hero-net-val" id="day-net-after-fee">0원</span>
         </div>
+        <div class="hero-net-row" id="day-direct-row" style="display:none;margin-top:6px;background:rgba(179,136,255,0.12);border-color:rgba(179,136,255,0.35);">
+          <span class="hero-net-label" style="color:#C8A6FF;">고객 직접 수령 실비 (별도 · 합산 제외)</span>
+          <span class="hero-net-val" id="day-direct-total" style="color:#C8A6FF;">0원</span>
+        </div>
         <div class="stats-grid">
           <div class="stat-box">
             <div class="stat-label">기본 단가 합</div>
@@ -1173,7 +1177,8 @@
           <div class="table-row"><span>구난견인</span><span class="val">39,000원</span></div>
           <div class="table-row"><span class="muted">셀프 / 돌리 추가</span><span class="val">+20,000원</span></div>
           <div class="table-row"><span class="muted">장거리 무상 거리 (언더·셀프 공통)</span><span class="val">10·20·40·60·100km</span></div>
-          <div class="table-row"><span class="muted">장거리 초과 1km당</span><span class="val">+2,200원/km</span></div>
+          <div class="table-row"><span class="muted">장거리 초과 1km당 (정산용)</span><span class="val">+2,200원/km</span></div>
+          <div class="table-row"><span class="muted">장거리 고객 직접 수령 (별도)</span><span class="val">2,350원/km · 직접 입력 가능</span></div>
           <div class="table-row"><span class="muted">출동거리 (10km 초과~최대 50km)</span><span class="val">+770원/km</span></div>
           <div class="table-row"><span class="muted">특장(1톤·탑차) 구난견인</span><span class="val">121,000원</span></div>
           <div class="table-row"><span class="muted">중형특장(1.4톤+) 기본(시동·잠금·기타·급유)</span><span class="val">20,620원</span></div>
@@ -1470,6 +1475,7 @@
           selfDolly: false,
           freeKm: 10,
           totalKm: 0,
+          directCustomAmt: 0,
           dispatchKm: 0,
           safety: false,
           toll: 0,
@@ -1502,6 +1508,7 @@
               selfDolly: Boolean(s.selfDolly),
               freeKm: [10, 20, 40, 60, 100].includes(Number(s.freeKm)) ? Number(s.freeKm) : 10,
               totalKm: Math.max(0, Number(s.totalKm) || 0),
+              directCustomAmt: Math.max(0, Number(s.directCustomAmt) || 0),
               dispatchKm: Math.max(0, Number(s.dispatchKm) || 0),
               safety: Boolean(s.safety),
               toll: Math.max(0, Number(s.toll) || 0),
@@ -1573,12 +1580,21 @@
           parts.push(`셀프·돌리 ${won(towExtra)}`);
         }
         let distExtra = 0;
+        let directCalcAmt = 0;
+        let directFinalAmt = 0;
+        let directIsCustom = false;
+        let overKmVal = 0;
         if (slot.type === 'tow') {
           const fKm = [10, 20, 40, 60, 100].includes(Number(slot.freeKm)) ? Number(slot.freeKm) : 10;
           const tKm = Math.max(0, Number(slot.totalKm) || 0);
           const overKm = Math.max(0, tKm - fKm);
+          overKmVal = overKm;
           if (overKm > 0) {
             distExtra = Math.round(overKm * 2200);
+            directCalcAmt = Math.round(overKm * 2350);
+            const custom = Math.max(0, Number(slot.directCustomAmt) || 0);
+            directIsCustom = custom > 0;
+            directFinalAmt = directIsCustom ? custom : directCalcAmt;
             const overLabel = Number.isInteger(overKm) ? String(overKm) : overKm.toFixed(1);
             parts.push(`거리초과 ${overLabel}km ${won(distExtra)}`);
           }
@@ -1597,7 +1613,7 @@
         parts.push(timeExtra > 0 ? `${bandLabel} ${won(timeExtra)}` : bandLabel);
 
         const surcharge = timeExtra + fuelExtra + towExtra + distExtra + dispatchExtra + safetyExtra + tollExtra;
-        return { filled: true, fixed: false, base, timeExtra, fuelExtra, towExtra, distExtra, dispatchExtra, safetyExtra, tollExtra, surcharge, total: base + surcharge, bandKey, bandLabel, parts };
+        return { filled: true, fixed: false, base, timeExtra, fuelExtra, towExtra, distExtra, directCalcAmt, directFinalAmt, directIsCustom, overKmVal, dispatchExtra, safetyExtra, tollExtra, surcharge, total: base + surcharge, bandKey, bandLabel, parts };
       }
 
       function getSavedMonths() {
@@ -1867,7 +1883,7 @@
         renderDailyFuelCard();
         renderEntryBandBar(info);
 
-        let dayBase = 0, daySurcharge = 0, dayCount = 0;
+        let dayBase = 0, daySurcharge = 0, dayCount = 0, dayDirect = 0;
         const typeCounts = Object.fromEntries(TYPES.map(t => [t.id, 0]));
         const bands = getBandsForDay(info.isHoliday);
         const listEl = document.getElementById('slots-list');
@@ -1906,6 +1922,7 @@
           if (calc.filled) {
             dayBase += calc.base;
             daySurcharge += calc.surcharge;
+            dayDirect += (calc.directFinalAmt || 0);
             dayCount++;
             typeCounts[slot.type]++;
           }
@@ -2161,6 +2178,78 @@
               kmRow.appendChild(kmResult);
               extra.appendChild(kmRow);
 
+              // 고객 직접 수령 실비 (100% 별도, 합산 제외 · 2,350원/km 또는 협의가 직접 입력)
+              const directBox = document.createElement('div');
+              directBox.style.cssText = 'margin-top:8px;padding:10px;border-radius:10px;background:rgba(179,136,255,0.09);border:1px solid rgba(179,136,255,0.32);display:flex;flex-direction:column;gap:6px;';
+              const stdDirect = Math.round(curOver * 2350);
+              const curCustom = Math.max(0, Number(slot.directCustomAmt) || 0);
+              const effDirect = curCustom > 0 ? curCustom : stdDirect;
+              const overTxt = Number.isInteger(curOver) ? String(curOver) : curOver.toFixed(1);
+
+              const dHead = document.createElement('div');
+              dHead.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;';
+              dHead.innerHTML = `<span style="font-size:11.5px;font-weight:800;color:#C8A6FF;">고객 직접 수령 실비 (별도 · 합산 제외)</span>` +
+                `<span style="font-size:14px;font-weight:900;color:#C8A6FF;">${curOver > 0 ? won(effDirect) + '원' : '0원'}</span>`;
+              directBox.appendChild(dHead);
+
+              const dSub = document.createElement('div');
+              dSub.style.cssText = 'font-size:11px;color:var(--muted);line-height:1.4;';
+              dSub.textContent = curOver > 0
+                ? `초과 ${overTxt}km × 2,350원 = ${won(stdDirect)}원` + (curCustom > 0 ? ` (협의가 ${won(curCustom)}원 적용됨)` : '')
+                : '초과 거리가 생기면 2,350원/km로 자동 계산됩니다.';
+              directBox.appendChild(dSub);
+
+              if (curOver > 0) {
+                const floor10k = Math.floor(stdDirect / 10000) * 10000;
+                const floor5k = Math.floor(stdDirect / 5000) * 5000;
+                const qRow = document.createElement('div');
+                qRow.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:5px;';
+                [
+                  { label: '정가(0)', val: 0, note: won(stdDirect) },
+                  { label: '5천원 끊기', val: floor5k, note: won(floor5k) },
+                  { label: '만원 끊기', val: floor10k, note: won(floor10k) }
+                ].forEach(opt => {
+                  const qb = document.createElement('button');
+                  qb.type = 'button';
+                  qb.className = 'chip' + ((opt.val === 0 && curCustom === 0) || (opt.val > 0 && curCustom === opt.val) ? ' selected' : '');
+                  qb.style.cssText = 'min-height:36px;padding:4px 2px;font-size:11px;';
+                  qb.innerHTML = `${opt.label}<small style="font-size:10px;">${opt.note}원</small>`;
+                  qb.addEventListener('click', () => {
+                    const latest = loadDay(currentDate);
+                    latest.slots[idx].directCustomAmt = opt.val;
+                    saveDay(currentDate, latest);
+                    renderDaily();
+                  });
+                  qRow.appendChild(qb);
+                });
+                directBox.appendChild(qRow);
+
+                const customRow = document.createElement('div');
+                customRow.style.cssText = 'display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;';
+                const cInput = document.createElement('input');
+                cInput.type = 'number';
+                cInput.inputMode = 'numeric';
+                cInput.min = '0';
+                cInput.step = '1000';
+                cInput.className = 'field';
+                cInput.style.background = 'var(--card)';
+                cInput.placeholder = '실제 받을 금액 직접 입력 (협의가)';
+                cInput.value = curCustom > 0 ? String(curCustom) : '';
+                cInput.addEventListener('change', () => {
+                  const latest = loadDay(currentDate);
+                  latest.slots[idx].directCustomAmt = Math.max(0, Number(cInput.value) || 0);
+                  saveDay(currentDate, latest);
+                  renderDaily();
+                });
+                const cUnit = document.createElement('span');
+                cUnit.style.cssText = 'font-size:11.5px;color:var(--muted);font-weight:700;';
+                cUnit.textContent = '원';
+                customRow.appendChild(cInput);
+                customRow.appendChild(cUnit);
+                directBox.appendChild(customRow);
+              }
+              extra.appendChild(directBox);
+
               card.appendChild(extra);
             }
 
@@ -2326,6 +2415,11 @@
         const dayTakeHome = dayTotalGross - Math.round(dayTotalGross * 0.25);
         document.getElementById('day-total').textContent = won(dayTotalGross);
         document.getElementById('day-net-after-fee').textContent = `${won(dayTakeHome)}원`;
+        const dayDirectRow = document.getElementById('day-direct-row');
+        if (dayDirectRow) {
+          dayDirectRow.style.display = dayDirect > 0 ? 'flex' : 'none';
+          document.getElementById('day-direct-total').textContent = `${won(dayDirect)}원`;
+        }
         document.getElementById('day-count').textContent = `${dayCount}건`;
         document.getElementById('day-base').textContent = `${won(dayBase)}원`;
         document.getElementById('day-surcharge').textContent = `${won(daySurcharge)}원`;
