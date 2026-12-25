@@ -661,15 +661,35 @@
     .cal-cell.today .cal-num.holiday { color: var(--on-key); }
     .cal-cell.today .cal-num-wrap.hol { background: var(--red); }
 
-    .cal-dot-maint {
-      position: absolute;
-      top: 0;
-      right: -4px;
-      width: 5px;
-      height: 5px;
-      border-radius: 999px;
-      background: var(--blue);
+    .cal-dots {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-height: 6px;
+      margin-top: -1px;
     }
+    .cal-dot-cat {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+    .cal-dot-oil { background: #B388FF; }
+    .cal-dot-tire { background: #26C6DA; }
+    .cal-dot-repair { background: #FF6B6E; }
+    .cal-dot-other { background: #6EA1FF; }
+    .cal-legend-dots {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--quiet);
+      margin-top: 6px;
+      padding: 0 4px;
+    }
+    .cal-legend-item { display: inline-flex; align-items: center; gap: 4px; }
 
     .cal-amt {
       font-size: 10.5px;
@@ -801,8 +821,8 @@
     <nav class="tabs" role="tablist" aria-label="화면 전환">
       <button class="tab-btn active" data-tab="daily" role="tab" aria-selected="true">입력</button>
       <button class="tab-btn" data-tab="calendar" role="tab" aria-selected="false">달력</button>
-      <button class="tab-btn" data-tab="expense" role="tab" aria-selected="false">차계부</button>
       <button class="tab-btn" data-tab="monthly" role="tab" aria-selected="false">월간</button>
+      <button class="tab-btn" data-tab="expense" role="tab" aria-selected="false">차계부</button>
       <button class="tab-btn" data-tab="settings" role="tab" aria-selected="false">기준</button>
     </nav>
 
@@ -932,6 +952,12 @@
         <div class="cal-sum-row">
           <span class="slots-sub">노랑=총액 · 초록=실수령(75%) · 주황=주유</span>
           <span class="val" id="cal-month-total" style="font-size: 13px; font-weight: 800; text-align:right;">총 0원</span>
+        </div>
+        <div class="cal-legend-dots">
+          <span class="cal-legend-item"><span class="cal-dot-cat cal-dot-oil"></span>엔진오일</span>
+          <span class="cal-legend-item"><span class="cal-dot-cat cal-dot-tire"></span>타이어</span>
+          <span class="cal-legend-item"><span class="cal-dot-cat cal-dot-repair"></span>수리</span>
+          <span class="cal-legend-item"><span class="cal-dot-cat cal-dot-other"></span>소모품·기타</span>
         </div>
         <div class="stats-grid three" style="margin-top: 8px; padding: 0 4px;">
           <div class="stat-box">
@@ -1617,12 +1643,19 @@
 
         let maintPeriodicTotal = 0, maintRepairTotal = 0;
         const maintDateSet = new Set();
+        const maintCatMap = {};
         maintItems.forEach(item => {
           const amt = Number(item.amount) || 0;
           const meta = MAINT_MAP[item.category] || MAINT_MAP.etc;
           if (meta.group === 'periodic') maintPeriodicTotal += amt;
           else maintRepairTotal += amt;
-          if (amt > 0) maintDateSet.add(item.date);
+          if (amt > 0) {
+            maintDateSet.add(item.date);
+            if (!maintCatMap[item.date]) maintCatMap[item.date] = new Set();
+            const cat = item.category;
+            if (cat === 'oil' || cat === 'tire' || cat === 'repair') maintCatMap[item.date].add(cat);
+            else maintCatMap[item.date].add('other');
+          }
         });
 
         const maintTotal = maintPeriodicTotal + maintRepairTotal;
@@ -1636,7 +1669,7 @@
           ym, totalBase, totalSurcharge, revenue, companyFee, takeHome, totalCount, selfCount, fuelExtraSum, activeDays,
           byType, byBand, days, csvRows,
           fuelLogs, dayFuelMap, fuelSpendTotal,
-          maintItems, maintPeriodicTotal, maintRepairTotal, maintTotal, maintDateSet,
+          maintItems, maintPeriodicTotal, maintRepairTotal, maintTotal, maintDateSet, maintCatMap,
           totalExpense, net
         };
       }
@@ -2068,12 +2101,20 @@
           num.className = 'cal-num' + (info.isHoliday ? ' holiday' : '');
           num.textContent = String(day);
           numWrap.appendChild(num);
-          if (hasMaint) {
-            const dot = document.createElement('span');
-            dot.className = 'cal-dot-maint';
-            numWrap.appendChild(dot);
-          }
           cell.appendChild(numWrap);
+
+          const cats = md.maintCatMap[dateStr];
+          if (cats && cats.size > 0) {
+            const dotsEl = document.createElement('div');
+            dotsEl.className = 'cal-dots';
+            ['oil', 'tire', 'repair', 'other'].forEach(k => {
+              if (!cats.has(k)) return;
+              const dot = document.createElement('span');
+              dot.className = 'cal-dot-cat cal-dot-' + k;
+              dotsEl.appendChild(dot);
+            });
+            cell.appendChild(dotsEl);
+          }
 
           if (amt > 0) {
             const amtEl = document.createElement('span');
