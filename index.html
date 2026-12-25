@@ -1005,6 +1005,7 @@
         <button class="btn secondary" id="add-ten-btn" type="button">+ 10칸 추가</button>
       </div>
       <div class="btn-row" style="margin-top: 8px;">
+        <button class="btn secondary" id="trim-empty-btn" type="button" style="color:var(--red);">빈 칸 정리 (10칸)</button>
         <button class="btn secondary" id="scroll-top-btn" type="button">↑ 맨 위로</button>
       </div>
 
@@ -3014,6 +3015,25 @@
       document.getElementById('scroll-top-btn').addEventListener('click', () => {
         const topEl = document.getElementById('slot-jump-bar') || document.body;
         topEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      document.getElementById('trim-empty-btn').addEventListener('click', () => {
+        const latest = loadDay(currentDate);
+        const before = latest.slots.length;
+        const filled = latest.slots.filter(s => s && s.type);
+        const empty = latest.slots.filter(s => !s || !s.type);
+        const targetEmptyCount = Math.max(0, 10 - filled.length);
+        const keptEmpty = empty.slice(0, targetEmptyCount);
+        const nextSlots = filled.concat(keptEmpty);
+        if (nextSlots.length === before && empty.length === keptEmpty.length) {
+          showToast('정리할 초과 빈 칸이 없습니다.');
+          return;
+        }
+        latest.slots = nextSlots;
+        latest.count = nextSlots.length;
+        saveDay(currentDate, latest);
+        renderDaily();
+        showToast(`빈 칸 ${before - nextSlots.length}개를 정리했습니다. (총 ${nextSlots.length}칸)`);
       });
 
       // 플로팅 빠른 이동 버튼 + 번호 선택 모달
