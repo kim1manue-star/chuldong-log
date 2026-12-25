@@ -878,6 +878,10 @@
           <span class="slots-title">오늘 기름값 (주유)</span>
           <span class="badge amber" id="day-fuel-badge">미입력</span>
         </div>
+        <div class="chip-group" id="fuel-paytype-group" style="margin-bottom: 8px;">
+          <button class="chip band selected" data-fuel-pay="self" type="button">내 카드<small>내 돈 지출 포함</small></button>
+          <button class="chip band" data-fuel-pay="card" type="button">주유카드(지원)<small>내 돈 0원 · 지출 제외</small></button>
+        </div>
         <div class="fuel-input-row">
           <input class="field" id="day-fuel-amount" type="number" inputmode="numeric" placeholder="오늘 넣은 금액 (원)">
           <button class="mini-btn" id="day-fuel-clear" type="button" style="min-height: 44px; padding: 0 12px;">지우기</button>
@@ -1340,15 +1344,20 @@
 
       function getFuelLog(dateStr) {
         const saved = readJSON(FUEL_LOG_PREFIX + dateStr, null);
-        if (!saved) return { amount: 0, memo: '' };
-        return { amount: Number(saved.amount) || 0, memo: saved.memo || '' };
+        if (!saved) return { amount: 0, memo: '', payType: 'self' };
+        return {
+          amount: Number(saved.amount) || 0,
+          memo: saved.memo || '',
+          payType: saved.payType === 'card' ? 'card' : 'self'
+        };
       }
-      function saveFuelLog(dateStr, amount, memo) {
+      function saveFuelLog(dateStr, amount, memo, payType) {
         const amt = Math.max(0, Math.round(Number(amount) || 0));
-        if (amt === 0 && !(memo || '').trim()) {
+        const pt = payType === 'card' ? 'card' : 'self';
+        if (amt === 0 && !(memo || '').trim() && pt === 'self') {
           try { localStorage.removeItem(FUEL_LOG_PREFIX + dateStr); } catch (e) {}
         } else {
-          writeJSON(FUEL_LOG_PREFIX + dateStr, { amount: amt, memo: (memo || '').trim() });
+          writeJSON(FUEL_LOG_PREFIX + dateStr, { amount: amt, memo: (memo || '').trim(), payType: pt });
         }
         markSaved();
       }
@@ -1595,8 +1604,10 @@
         const byBand = { '평일 주간': 0, '평일 야간': 0, '평일 심야': 0, '평일 새벽(04~07)': 0, '휴일 수당': 0, '휴일 심야': 0 };
         const days = [];
         const dayFuelMap = {};
+        const dayFuelPayMap = {};
         const fuelLogs = [];
         let fuelSpendTotal = 0;
+        let fuelCardTotal = 0;
 
         const csvRows = [['날짜', '구분', '번호', '종류', '시간대', '상세시각', '유종', '셀프돌리', '기본금', '시간할증', '급유3L', '셀프돌리할증', '안전조치비', '통행료', '합계(수수료전)', '회사수수료25%', '실수령액(75%)', '메모']];
 
@@ -1631,9 +1642,14 @@
         fuelDates.forEach(dateStr => {
           const fl = getFuelLog(dateStr);
           if (fl.amount > 0) {
-            fuelSpendTotal += fl.amount;
+            if (fl.payType === 'card') {
+              fuelCardTotal += fl.amount;
+            } else {
+              fuelSpendTotal += fl.amount;
+            }
             dayFuelMap[dateStr] = fl.amount;
-            fuelLogs.push({ dateStr, amount: fl.amount, memo: fl.memo });
+            dayFuelPayMap[dateStr] = fl.payType;
+            fuelLogs.push({ dateStr, amount: fl.amount, memo: fl.memo, payType: fl.payType });
           }
         });
 
@@ -1668,7 +1684,7 @@
         return {
           ym, totalBase, totalSurcharge, revenue, companyFee, takeHome, totalCount, selfCount, fuelExtraSum, activeDays,
           byType, byBand, days, csvRows,
-          fuelLogs, dayFuelMap, fuelSpendTotal,
+          fuelLogs, dayFuelMap, dayFuelPayMap, fuelSpendTotal, fuelCardTotal,
           maintItems, maintPeriodicTotal, maintRepairTotal, maintTotal, maintDateSet, maintCatMap,
           totalExpense, net
         };
@@ -1689,8 +1705,19 @@
         const memoInput = document.getElementById('day-fuel-memo');
         amtInput.value = fl.amount > 0 ? String(fl.amount) : '';
         memoInput.value = fl.memo || '';
+        document.querySelectorAll('#fuel-paytype-group [data-fuel-pay]').forEach(btn => {
+          btn.classList.toggle('selected', btn.getAttribute('data-fuel-pay') === fl.payType);
+        });
         const badge = document.getElementById('day-fuel-badge');
-        badge.textContent = fl.amount > 0 ? `주유 ${won(fl.amount)}원` : '미입력';
+        if (fl.amount > 0) {
+          badge.textContent = fl.payType === 'card'
+            ? `주유카드 ${won(fl.amount)}원 (지원)`
+            : `내 카드 ${won(fl.amount)}원`;
+          badge.className = 'badge ' + (fl.payType === 'card' ? 'weekday' : 'amber');
+        } else {
+          badge.textContent = fl.payType === 'card' ? '주유카드 선택됨' : '미입력';
+          badge.className = 'badge ' + (fl.payType === 'card' ? 'weekday' : 'amber');
+        }
       }
 
       function getActiveEntryBand(dateStr, isHoliday) {
@@ -2130,9 +2157,16 @@
           }
 
           if (fuelAmt > 0) {
+            const isCard = md.dayFuelPayMap && md.dayFuelPayMap[dateStr] === 'card';
             const fuelEl = document.createElement('span');
             fuelEl.className = 'cal-fuel';
-            fuelEl.textContent = `주유${formatCalAmount(fuelAmt)}`;
+            if (isCard) {
+              fuelEl.style.background = 'var(--blue-soft)';
+              fuelEl.style.color = 'var(--blue)';
+              fuelEl.textContent = `카드${formatCalAmount(fuelAmt)}`;
+            } else {
+              fuelEl.textContent = `주유${formatCalAmount(fuelAmt)}`;
+            }
             cell.appendChild(fuelEl);
           }
 
@@ -2176,12 +2210,13 @@
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'day-row';
+            const isCard = item.payType === 'card';
             btn.innerHTML = `
               <div class="day-row-left">
-                <div class="day-row-title">${d.getMonth() + 1}월 ${d.getDate()}일 <span class="badge amber">주유</span></div>
+                <div class="day-row-title">${d.getMonth() + 1}월 ${d.getDate()}일 <span class="badge ${isCard ? 'weekday' : 'amber'}">${isCard ? '주유카드(지원)' : '내 카드 주유'}</span></div>
                 <div class="day-row-meta">${item.memo || '눌러서 수정'}</div>
               </div>
-              <span class="day-row-total neg">-${won(item.amount)}원</span>
+              <span class="day-row-total ${isCard ? '' : 'neg'}" style="${isCard ? 'color:var(--blue);' : ''}">${isCard ? won(item.amount) + '원 지원' : '-' + won(item.amount) + '원'}</span>
             `;
             btn.addEventListener('click', () => {
               currentDate = item.dateStr;
@@ -2423,18 +2458,37 @@
       });
 
       // Fuel log events
+      document.querySelectorAll('#fuel-paytype-group [data-fuel-pay]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const pt = btn.getAttribute('data-fuel-pay') === 'card' ? 'card' : 'self';
+          const amt = Number(document.getElementById('day-fuel-amount').value) || 0;
+          const memo = document.getElementById('day-fuel-memo').value;
+          saveFuelLog(currentDate, amt, memo, pt);
+          renderDailyFuelCard();
+          showToast(pt === 'card' ? '주유카드(지원)로 선택했습니다.' : '내 카드로 선택했습니다.');
+        });
+      });
       document.getElementById('day-fuel-amount').addEventListener('input', (e) => {
         const amt = Number(e.target.value) || 0;
         const memo = document.getElementById('day-fuel-memo').value;
-        saveFuelLog(currentDate, amt, memo);
-        document.getElementById('day-fuel-badge').textContent = amt > 0 ? `주유 ${won(amt)}원` : '미입력';
+        const pt = document.querySelector('#fuel-paytype-group .selected')?.getAttribute('data-fuel-pay') || 'self';
+        saveFuelLog(currentDate, amt, memo, pt);
+        const badge = document.getElementById('day-fuel-badge');
+        if (amt > 0) {
+          badge.textContent = pt === 'card' ? `주유카드 ${won(amt)}원 (지원)` : `내 카드 ${won(amt)}원`;
+          badge.className = 'badge ' + (pt === 'card' ? 'weekday' : 'amber');
+        } else {
+          badge.textContent = pt === 'card' ? '주유카드 선택됨' : '미입력';
+          badge.className = 'badge ' + (pt === 'card' ? 'weekday' : 'amber');
+        }
       });
       document.getElementById('day-fuel-memo').addEventListener('change', (e) => {
         const amt = Number(document.getElementById('day-fuel-amount').value) || 0;
-        saveFuelLog(currentDate, amt, e.target.value);
+        const pt = document.querySelector('#fuel-paytype-group .selected')?.getAttribute('data-fuel-pay') || 'self';
+        saveFuelLog(currentDate, amt, e.target.value, pt);
       });
       document.getElementById('day-fuel-clear').addEventListener('click', () => {
-        saveFuelLog(currentDate, 0, '');
+        saveFuelLog(currentDate, 0, '', 'self');
         renderDailyFuelCard();
         showToast('오늘 주유 기록을 삭제했습니다.');
       });
@@ -2444,9 +2498,10 @@
           const cur = Number(document.getElementById('day-fuel-amount').value) || 0;
           const next = cur + add;
           const memo = document.getElementById('day-fuel-memo').value;
-          saveFuelLog(currentDate, next, memo);
+          const pt = document.querySelector('#fuel-paytype-group .selected')?.getAttribute('data-fuel-pay') || 'self';
+          saveFuelLog(currentDate, next, memo, pt);
           renderDailyFuelCard();
-          showToast(`주유 ${won(next)}원이 저장되었습니다.`);
+          showToast(pt === 'card' ? `주유카드 ${won(next)}원이 저장되었습니다.` : `내 카드 주유 ${won(next)}원이 저장되었습니다.`);
         });
       });
 
