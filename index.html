@@ -3949,7 +3949,15 @@
               ctx.fillText('오늘', cx + cellW - 29, cy + 22);
             }
 
-            // Dispatch type breakdown (ONLY types with count > 0, 2 items per row)
+            // Total count BIG right below the day number
+            if (info.cnt > 0) {
+              ctx.textAlign = 'left';
+              ctx.font = `900 18.5px ${FONT_FAM}`;
+              ctx.fillStyle = '#1D4ED8';
+              ctx.fillText(`총 ${info.cnt}건`, cx + 9, cy + 50);
+            }
+
+            // Dispatch type breakdown (ONLY types with count > 0, auto-scaled!)
             const activeTypes = [];
             typeOrder.forEach(tk => {
               const cVal = info.typeCounts[tk] || 0;
@@ -3962,40 +3970,40 @@
               }
             });
 
-            // Reserve bottom block for totals (dynamically sized for breathing room)
+            // Reserve bottom block for 전 / 후 totals (+ optional 실비 / 주유·정비)
             const activeCount = activeTypes.length;
             const hasExtraBottom = (info.fAmt > 0 || info.mSum > 0);
             const hasDir = info.dir > 0;
             const isPacked = (activeCount >= 5);
-            const bottomH = (info.cnt > 0 ? (isPacked ? 78 : 88) : 0) + (hasDir ? 20 : 0) + (hasExtraBottom ? 20 : 0);
-            const topStartY = cy + 36;
-            const availTypeH = Math.max(24, (cy + cellH - bottomH) - topStartY - 4);
+            const bottomH = (info.cnt > 0 ? (isPacked ? 54 : 62) : 0) + (hasDir ? 19 : 0) + (hasExtraBottom ? 19 : 0);
+            const topStartY = cy + (info.cnt > 0 ? 58 : 36);
+            const availTypeH = Math.max(22, (cy + cellH - bottomH) - topStartY - 4);
 
             if (activeCount > 0) {
-              // 1~2개면 크게 1줄씩(또는 1줄 2개), 많을수록 2개씩 묶어서 자동 축소
+              // 1~2개면 크게, 많을수록 2개씩 묶어서 자동 축소
               let lines = [];
               let tFont = 13;
               if (activeCount === 1) {
                 lines = [activeTypes[0]];
-                tFont = Math.min(24, Math.floor(availTypeH * 0.42));
+                tFont = Math.min(22, Math.floor(availTypeH * 0.45));
               } else if (activeCount === 2) {
                 lines = activeTypes; // 한 줄에 하나씩 크고 시원하게
-                tFont = Math.min(20, Math.floor(availTypeH * 0.31));
+                tFont = Math.min(18.5, Math.floor(availTypeH * 0.34));
               } else if (activeCount === 3) {
                 lines = [activeTypes.slice(0, 2).join(' · '), activeTypes[2]];
-                tFont = Math.min(17.5, Math.floor(availTypeH * 0.28));
+                tFont = Math.min(16.5, Math.floor(availTypeH * 0.30));
               } else if (activeCount === 4) {
                 lines = [activeTypes.slice(0, 2).join(' · '), activeTypes.slice(2, 4).join(' · ')];
-                tFont = Math.min(16.5, Math.floor(availTypeH * 0.26));
+                tFont = Math.min(15.5, Math.floor(availTypeH * 0.28));
               } else if (activeCount <= 6) {
                 for (let p = 0; p < activeCount; p += 2) lines.push(activeTypes.slice(p, p + 2).join(' · '));
-                tFont = Math.min(14, Math.floor(availTypeH / (lines.length * 1.38)));
+                tFont = Math.min(13.5, Math.floor(availTypeH / (lines.length * 1.36)));
               } else {
                 for (let p = 0; p < activeCount; p += 2) lines.push(activeTypes.slice(p, p + 2).join(' · '));
-                tFont = Math.min(12.5, Math.floor(availTypeH / (lines.length * 1.32)));
+                tFont = Math.min(12, Math.floor(availTypeH / (lines.length * 1.30)));
               }
-              tFont = Math.max(11.5, tFont);
-              const lineH = Math.round(tFont * 1.38);
+              tFont = Math.max(11, tFont);
+              const lineH = Math.round(tFont * 1.36);
               const totalTextH = lines.length * lineH;
               // Vertical center inside available space above totals
               let ty = topStartY + Math.max(tFont + 2, Math.round((availTypeH - totalTextH) / 2) + tFont);
@@ -4010,7 +4018,7 @@
               });
             }
 
-            // Bottom summary block with crisp divider line
+            // Bottom summary block with crisp divider line (전 / 후만 깔끔하게 크게!)
             if (info.cnt > 0) {
               const divY = cy + cellH - bottomH + 2;
               ctx.strokeStyle = '#E5E7EB';
@@ -4020,17 +4028,9 @@
               ctx.lineTo(cx + cellW - 6, divY);
               ctx.stroke();
 
-              const cntFont = isPacked ? 13.5 : 15;
-              const amtFont = isPacked ? 15.5 : 18;
-              const lblFont = isPacked ? 11.5 : 12.5;
-              let by = divY + (isPacked ? 18 : 21);
-
-              // Total count line
-              ctx.textAlign = 'left';
-              ctx.font = `900 ${cntFont}px ${FONT_FAM}`;
-              ctx.fillStyle = '#1D4ED8';
-              ctx.fillText(`총 ${info.cnt}건`, cx + 9, by);
-              by += isPacked ? 20 : 23;
+              const amtFont = isPacked ? 16 : 19;
+              const lblFont = isPacked ? 12 : 13;
+              let by = divY + (isPacked ? 20 : 24);
 
               // Gross total (수수료 전)
               ctx.textAlign = 'left';
@@ -4041,7 +4041,7 @@
               ctx.font = `900 ${amtFont}px ${FONT_FAM}`;
               ctx.fillStyle = '#92400E';
               ctx.fillText(cFitText(ctx, `${won(info.tot)}`, cellW - 32), cx + cellW - 8, by);
-              by += isPacked ? 20 : 23;
+              by += isPacked ? 22 : 25;
 
               // Net take-home (수수료 25% 뗀 금액 = 75%)
               ctx.textAlign = 'left';
