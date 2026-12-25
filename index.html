@@ -1165,6 +1165,10 @@
           <div class="table-row"><span>펑크</span><span class="val">17,100원</span></div>
           <div class="table-row"><span>구난견인</span><span class="val">39,000원</span></div>
           <div class="table-row"><span class="muted">셀프 / 돌리 추가</span><span class="val">+20,000원</span></div>
+          <div class="table-row"><span class="muted">특장(1톤·탑차) 구난견인</span><span class="val">121,000원</span></div>
+          <div class="table-row"><span class="muted">중형특장(1.4톤+) 기본(시동·잠금·기타·급유)</span><span class="val">20,620원</span></div>
+          <div class="table-row"><span class="muted">중형특장 급유 · 펑크/견인</span><span class="val">경유 5L 고정 · 미취급</span></div>
+          <div class="table-row"><span class="muted">급유 용량 (일반·특장)</span><span class="val">3L / 5L 선택</span></div>
           <div class="table-row"><span class="muted">안전조치비 (고속도로 등)</span><span class="val">+11,000원</span></div>
           <div class="table-row"><span class="muted">통행료</span><span class="val">실비 직접 입력</span></div>
           <div class="table-row"><span>출동후 취소 (할증 없음)</span><span class="val">3,000원</span></div>
@@ -1448,9 +1452,11 @@
         return {
           id: idx + 1,
           type: '',
+          vehicleClass: 'normal',
           band: getCurrentBand(dateStr || currentDate, isHoliday),
           exactTime: '',
           fuelType: 'gasoline',
+          fuelLiters: 3,
           selfDolly: false,
           safety: false,
           toll: 0,
@@ -1475,9 +1481,11 @@
             slots.push({
               id: s.id || i + 1,
               type: s.type || '',
+              vehicleClass: (s.vehicleClass === 'special' || s.vehicleClass === 'medium') ? s.vehicleClass : 'normal',
               band: s.band || getCurrentBand(dateStr, info.isHoliday),
               exactTime: s.exactTime || '',
               fuelType: s.fuelType || 'gasoline',
+              fuelLiters: s.fuelLiters === 5 ? 5 : 3,
               selfDolly: Boolean(s.selfDolly),
               safety: Boolean(s.safety),
               toll: Math.max(0, Number(s.toll) || 0),
@@ -1500,7 +1508,15 @@
           return { filled: false, fixed: false, base: 0, timeExtra: 0, fuelExtra: 0, towExtra: 0, safetyExtra: 0, tollExtra: 0, surcharge: 0, total: 0, bandKey: '', bandLabel: '', parts: [] };
         }
         const tMeta = TYPE_MAP[slot.type];
-        const base = tMeta.base;
+        const vClass = (slot.vehicleClass === 'special' || slot.vehicleClass === 'medium') ? slot.vehicleClass : 'normal';
+        let base = tMeta.base;
+        if (!tMeta.fixed) {
+          if (vClass === 'special' && slot.type === 'tow') {
+            base = 121000;
+          } else if (vClass === 'medium' && (slot.type === 'simple' || slot.type === 'jump' || slot.type === 'fuel' || slot.type === 'lock')) {
+            base = 20620;
+          }
+        }
         let bandKey = slot.band;
         if (slot.exactTime) {
           const detected = bandFromExactTime(slot.exactTime, isHoliday);
@@ -1524,13 +1540,17 @@
         const timeExtra = tInfo.extra;
         let fuelExtra = 0;
         let towExtra = 0;
-        const parts = [`기본 ${won(base)}`];
+        const vLabel = vClass === 'special' ? '특장 ' : (vClass === 'medium' ? '중형특장 ' : '');
+        const parts = [`${vLabel}기본 ${won(base)}`];
 
         if (slot.type === 'fuel') {
-          const fPrice = fuelPrices[slot.fuelType] || fuelPrices.gasoline;
-          fuelExtra = Math.round(fPrice * 3);
-          const fName = (FUEL_META.find(f => f.id === slot.fuelType) || FUEL_META[0]).label;
-          parts.push(`${fName} 3L ${won(fuelExtra)} (${won(fPrice)}/L)`);
+          const isMedium = vClass === 'medium';
+          const effType = isMedium ? 'diesel' : (slot.fuelType === 'diesel' ? 'diesel' : 'gasoline');
+          const effLiters = isMedium ? 5 : (slot.fuelLiters === 5 ? 5 : 3);
+          const fPrice = fuelPrices[effType] || fuelPrices.gasoline;
+          fuelExtra = Math.round(fPrice * effLiters);
+          const fName = (FUEL_META.find(f => f.id === effType) || FUEL_META[0]).label;
+          parts.push(`${fName} ${effLiters}L ${won(fuelExtra)} (${won(fPrice)}/L)`);
         }
         if (slot.type === 'tow' && slot.selfDolly) {
           towExtra = 20000;
@@ -1847,27 +1867,77 @@
 
           const previewBandKey = calc.filled ? calc.bandKey : liveBandKey;
           const previewExtra = getTimeExtraForBand(previewBandKey, info.isHoliday).extra;
-          const typeRow = document.createElement('div');
-          typeRow.className = 'chip-group types';
-          TYPES.forEach(t => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'chip' + (slot.type === t.id ? ' selected' : '');
-            const shownPrice = t.fixed ? t.base : (t.base + previewExtra);
-            const suffix = t.id === 'fuel' ? '+' : '';
-            btn.innerHTML = `${t.short}<small>${won(shownPrice)}${suffix}</small>`;
-            btn.addEventListener('click', () => {
+          const curVClass = (slot.vehicleClass === 'special' || slot.vehicleClass === 'medium') ? slot.vehicleClass : 'normal';
+
+          // 차종 구분 선택 (일반 / 특장 / 중형특장)
+          const vcRow = document.createElement('div');
+          vcRow.className = 'chip-group';
+          [
+            { id: 'normal', label: '일반', sub: '기본 단가' },
+            { id: 'special', label: '특장', sub: '1톤·탑차 (견인 12.1만)' },
+            { id: 'medium', label: '중형특장', sub: '1.4톤+ (기본 20,620)' }
+          ].forEach(vc => {
+            const vb = document.createElement('button');
+            vb.type = 'button';
+            vb.className = 'chip band' + (curVClass === vc.id ? ' selected' : '');
+            vb.style.minHeight = '40px';
+            vb.style.fontSize = '12px';
+            vb.innerHTML = `${vc.label}<small style="font-size:10px;">${vc.sub}</small>`;
+            vb.addEventListener('click', () => {
               const latest = loadDay(currentDate);
-              const wasFilled = Boolean(latest.slots[idx].type);
-              if (latest.slots[idx].type === t.id) {
-                latest.slots[idx].type = '';
-              } else {
-                latest.slots[idx].type = t.id;
-                if (!wasFilled) latest.slots[idx].band = getActiveEntryBand(currentDate, info.isHoliday);
+              latest.slots[idx].vehicleClass = vc.id;
+              if (vc.id === 'medium') {
+                if (latest.slots[idx].type === 'tire' || latest.slots[idx].type === 'tow') {
+                  latest.slots[idx].type = '';
+                }
+                latest.slots[idx].fuelType = 'diesel';
+                latest.slots[idx].fuelLiters = 5;
               }
               saveDay(currentDate, latest);
               renderDaily();
             });
+            vcRow.appendChild(vb);
+          });
+          card.appendChild(vcRow);
+
+          const typeRow = document.createElement('div');
+          typeRow.className = 'chip-group types';
+          TYPES.forEach(t => {
+            const disabledMedium = curVClass === 'medium' && (t.id === 'tire' || t.id === 'tow');
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'chip' + (slot.type === t.id ? ' selected' : '');
+            if (disabledMedium) {
+              btn.disabled = true;
+              btn.style.opacity = '0.35';
+              btn.style.cursor = 'not-allowed';
+              btn.innerHTML = `${t.short}<small style="color:var(--faint);">미취급</small>`;
+            } else {
+              let dynBase = t.base;
+              if (!t.fixed) {
+                if (curVClass === 'special' && t.id === 'tow') dynBase = 121000;
+                else if (curVClass === 'medium' && (t.id === 'simple' || t.id === 'jump' || t.id === 'fuel' || t.id === 'lock')) dynBase = 20620;
+              }
+              const shownPrice = t.fixed ? dynBase : (dynBase + previewExtra);
+              const suffix = t.id === 'fuel' ? '+' : '';
+              btn.innerHTML = `${t.short}<small>${won(shownPrice)}${suffix}</small>`;
+              btn.addEventListener('click', () => {
+                const latest = loadDay(currentDate);
+                const wasFilled = Boolean(latest.slots[idx].type);
+                if (latest.slots[idx].type === t.id) {
+                  latest.slots[idx].type = '';
+                } else {
+                  latest.slots[idx].type = t.id;
+                  if (!wasFilled) latest.slots[idx].band = getActiveEntryBand(currentDate, info.isHoliday);
+                  if (latest.slots[idx].vehicleClass === 'medium' && t.id === 'fuel') {
+                    latest.slots[idx].fuelType = 'diesel';
+                    latest.slots[idx].fuelLiters = 5;
+                  }
+                }
+                saveDay(currentDate, latest);
+                renderDaily();
+              });
+            }
             typeRow.appendChild(btn);
           });
           card.appendChild(typeRow);
@@ -1895,27 +1965,63 @@
             }
 
             if (slot.type === 'fuel') {
+              const isMedium = curVClass === 'medium';
+              const effType = isMedium ? 'diesel' : (slot.fuelType === 'diesel' ? 'diesel' : 'gasoline');
+              const effLiters = isMedium ? 5 : (slot.fuelLiters === 5 ? 5 : 3);
               const extra = document.createElement('div');
               extra.className = 'extra-row';
-              extra.innerHTML = `<span class="extra-label">급유 유종 선택 (3L 고정 할증)</span>`;
-              const fg = document.createElement('div');
-              fg.className = 'chip-group';
-              FUEL_META.forEach(f => {
-                const perL = Number(fuelPrices[f.id]) || 0;
-                const p3 = Math.round(perL * 3);
+              if (isMedium) {
+                const perL = Number(fuelPrices.diesel) || 0;
+                const p5 = Math.round(perL * 5);
+                extra.innerHTML = `<span class="extra-label">중형특장 급유 (경유 5L 고정)</span>`;
+                const fg = document.createElement('div');
+                fg.className = 'chip-group';
                 const btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = 'chip band accent-amber' + (slot.fuelType === f.id ? ' selected' : '');
-                btn.innerHTML = `${f.label}<small>+${won(p3)}원 (${won(perL)}원/L)</small>`;
-                btn.addEventListener('click', () => {
-                  const latest = loadDay(currentDate);
-                  latest.slots[idx].fuelType = f.id;
-                  saveDay(currentDate, latest);
-                  renderDaily();
-                });
+                btn.className = 'chip band accent-amber selected';
+                btn.innerHTML = `경유 5L 고정<small>+${won(p5)}원 (${won(perL)}원/L)</small>`;
                 fg.appendChild(btn);
-              });
-              extra.appendChild(fg);
+                extra.appendChild(fg);
+              } else {
+                extra.innerHTML = `<span class="extra-label">급유 유종 · 용량 선택</span>`;
+                const litRow = document.createElement('div');
+                litRow.className = 'chip-group';
+                litRow.style.marginBottom = '6px';
+                [3, 5].forEach(lit => {
+                  const lb = document.createElement('button');
+                  lb.type = 'button';
+                  lb.className = 'chip band' + (effLiters === lit ? ' selected' : '');
+                  lb.style.minHeight = '38px';
+                  lb.textContent = `${lit}L`;
+                  lb.addEventListener('click', () => {
+                    const latest = loadDay(currentDate);
+                    latest.slots[idx].fuelLiters = lit;
+                    saveDay(currentDate, latest);
+                    renderDaily();
+                  });
+                  litRow.appendChild(lb);
+                });
+                extra.appendChild(litRow);
+
+                const fg = document.createElement('div');
+                fg.className = 'chip-group';
+                FUEL_META.forEach(f => {
+                  const perL = Number(fuelPrices[f.id]) || 0;
+                  const pAmt = Math.round(perL * effLiters);
+                  const btn = document.createElement('button');
+                  btn.type = 'button';
+                  btn.className = 'chip band accent-amber' + (effType === f.id ? ' selected' : '');
+                  btn.innerHTML = `${f.label} ${effLiters}L<small>+${won(pAmt)}원 (${won(perL)}원/L)</small>`;
+                  btn.addEventListener('click', () => {
+                    const latest = loadDay(currentDate);
+                    latest.slots[idx].fuelType = f.id;
+                    saveDay(currentDate, latest);
+                    renderDaily();
+                  });
+                  fg.appendChild(btn);
+                });
+                extra.appendChild(fg);
+              }
               card.appendChild(extra);
             }
 
