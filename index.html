@@ -2896,7 +2896,21 @@
       }
 
       // Events
-      document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.getAttribute('data-tab'))));
+      document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => {
+        const target = b.getAttribute('data-tab');
+        if (target === 'daily') {
+          const tStr = todayStr();
+          if (currentDate !== tStr) {
+            currentDate = tStr;
+            currentMonth = tStr.slice(0, 7);
+            entryBandChoice = 'auto';
+            showToast(`오늘 날짜(${Number(tStr.slice(5, 7))}/${Number(tStr.slice(8, 10))})로 돌아왔습니다.`);
+          } else {
+            entryBandChoice = 'auto';
+          }
+        }
+        switchTab(target);
+      }));
 
       document.getElementById('prev-day').addEventListener('click', () => {
         currentDate = addDays(currentDate, -1);
