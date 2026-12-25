@@ -1174,6 +1174,7 @@
           <div class="table-row"><span class="muted">셀프 / 돌리 추가</span><span class="val">+20,000원</span></div>
           <div class="table-row"><span class="muted">장거리 무상 거리 (언더·셀프 공통)</span><span class="val">10·20·40·60·100km</span></div>
           <div class="table-row"><span class="muted">장거리 초과 1km당</span><span class="val">+2,200원/km</span></div>
+          <div class="table-row"><span class="muted">출동거리 (10km 초과~최대 50km)</span><span class="val">+770원/km</span></div>
           <div class="table-row"><span class="muted">특장(1톤·탑차) 구난견인</span><span class="val">121,000원</span></div>
           <div class="table-row"><span class="muted">중형특장(1.4톤+) 기본(시동·잠금·기타·급유)</span><span class="val">20,620원</span></div>
           <div class="table-row"><span class="muted">중형특장 급유 · 펑크/견인</span><span class="val">경유 5L 고정 · 미취급</span></div>
@@ -1469,6 +1470,7 @@
           selfDolly: false,
           freeKm: 10,
           totalKm: 0,
+          dispatchKm: 0,
           safety: false,
           toll: 0,
           memo: ''
@@ -1500,6 +1502,7 @@
               selfDolly: Boolean(s.selfDolly),
               freeKm: [10, 20, 40, 60, 100].includes(Number(s.freeKm)) ? Number(s.freeKm) : 10,
               totalKm: Math.max(0, Number(s.totalKm) || 0),
+              dispatchKm: Math.max(0, Number(s.dispatchKm) || 0),
               safety: Boolean(s.safety),
               toll: Math.max(0, Number(s.toll) || 0),
               memo: s.memo || ''
@@ -1582,10 +1585,19 @@
         }
         if (safetyExtra > 0) parts.push(`안전조치비 ${won(safetyExtra)}`);
         if (tollExtra > 0) parts.push(`통행료 ${won(tollExtra)}`);
+        let dispatchExtra = 0;
+        const rawDKm = Math.max(0, Number(slot.dispatchKm) || 0);
+        const capDKm = Math.min(50, rawDKm);
+        const overDKm = Math.max(0, capDKm - 10);
+        if (overDKm > 0) {
+          dispatchExtra = Math.round(overDKm * 770);
+          const dLabel = Number.isInteger(overDKm) ? String(overDKm) : overDKm.toFixed(1);
+          parts.push(`출동거리 초과 ${dLabel}km ${won(dispatchExtra)}${rawDKm > 50 ? '(50km 상한)' : ''}`);
+        }
         parts.push(timeExtra > 0 ? `${bandLabel} ${won(timeExtra)}` : bandLabel);
 
-        const surcharge = timeExtra + fuelExtra + towExtra + distExtra + safetyExtra + tollExtra;
-        return { filled: true, fixed: false, base, timeExtra, fuelExtra, towExtra, distExtra, safetyExtra, tollExtra, surcharge, total: base + surcharge, bandKey, bandLabel, parts };
+        const surcharge = timeExtra + fuelExtra + towExtra + distExtra + dispatchExtra + safetyExtra + tollExtra;
+        return { filled: true, fixed: false, base, timeExtra, fuelExtra, towExtra, distExtra, dispatchExtra, safetyExtra, tollExtra, surcharge, total: base + surcharge, bandKey, bandLabel, parts };
       }
 
       function getSavedMonths() {
@@ -2150,6 +2162,42 @@
               extra.appendChild(kmRow);
 
               card.appendChild(extra);
+            }
+
+            if (!calc.fixed) {
+              const dBox = document.createElement('div');
+              dBox.className = 'extra-row';
+              dBox.innerHTML = '<span class="extra-label">출동거리 (10km 초과 · 최대 50km · +770원/km)</span>';
+              const dRow = document.createElement('div');
+              dRow.style.cssText = 'display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;';
+              const dInput = document.createElement('input');
+              dInput.type = 'number';
+              dInput.inputMode = 'decimal';
+              dInput.min = '0';
+              dInput.step = '0.1';
+              dInput.className = 'field';
+              dInput.style.background = 'var(--card)';
+              dInput.placeholder = '출동거리 (km)';
+              dInput.value = slot.dispatchKm > 0 ? String(slot.dispatchKm) : '';
+              dInput.setAttribute('aria-label', '출동거리 입력');
+              dInput.addEventListener('change', () => {
+                const latest = loadDay(currentDate);
+                latest.slots[idx].dispatchKm = Math.max(0, Number(dInput.value) || 0);
+                saveDay(currentDate, latest);
+                renderDaily();
+              });
+              const rKm = Math.max(0, Number(slot.dispatchKm) || 0);
+              const cKm = Math.min(50, rKm);
+              const oKm = Math.max(0, cKm - 10);
+              const dRes = document.createElement('span');
+              dRes.style.cssText = 'font-size:12px;font-weight:800;white-space:nowrap;color:' + (oKm > 0 ? 'var(--money)' : 'var(--quiet)') + ';';
+              dRes.textContent = oKm > 0
+                ? `+${won(Math.round(oKm * 770))}원${rKm > 50 ? ' (50km)' : ''}`
+                : '초과 없음';
+              dRow.appendChild(dInput);
+              dRow.appendChild(dRes);
+              dBox.appendChild(dRow);
+              card.appendChild(dBox);
             }
 
             const hwy = document.createElement('div');
