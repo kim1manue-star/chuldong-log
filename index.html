@@ -814,6 +814,87 @@
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
     .hidden { display: none !important; }
+
+    /* 어디서든 바로 이동하는 플로팅 점프 버튼 + 번호 선택 시트 */
+    .float-jump {
+      position: fixed;
+      right: 12px;
+      bottom: calc(106px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 22;
+    }
+    .fj-btn {
+      min-width: 44px;
+      height: 40px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 212, 59, 0.45);
+      background: rgba(16, 17, 20, 0.92);
+      color: #FFD43B;
+      font-size: 13px;
+      font-weight: 900;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .fj-btn:active { transform: scale(0.94); }
+    .fj-btn.num-btn { font-size: 12px; padding: 0 11px; color: #FFFFFF; border-color: rgba(110, 161, 255, 0.65); background: rgba(34, 65, 130, 0.94); }
+
+    .jump-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.58);
+      z-index: 40;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+      padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    }
+    .jump-sheet {
+      width: 100%;
+      max-width: 520px;
+      max-height: 70vh;
+      overflow-y: auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      box-shadow: var(--shadow-sheet);
+    }
+    .jump-sheet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .jump-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+    .jump-num {
+      height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-soft);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .jump-num.filled {
+      background: #2563EB;
+      border-color: #60A5FA;
+      color: #FFFFFF;
+    }
+    .jump-num:active { transform: scale(0.95); }
   </style>
 </head>
 <body>
@@ -938,6 +1019,27 @@
           <span class="sticky-sum-month" id="sticky-month-total">0원</span>
           <span class="sticky-sum-net" id="sticky-month-net" style="font-size:12px;">실수령 0원</span>
           <span class="save-status" id="save-status">자동 저장됨</span>
+        </div>
+      </div>
+
+      <!-- 어디서든 위·아래·원하는 번호로 즉시 이동 -->
+      <div class="float-jump" id="float-jump-bar" aria-label="빠른 이동">
+        <button class="fj-btn" id="fj-top" type="button" aria-label="맨 위로">↑</button>
+        <button class="fj-btn num-btn" id="fj-pick" type="button" aria-label="번호로 이동">#이동</button>
+        <button class="fj-btn" id="fj-bottom" type="button" aria-label="맨 아래로">↓</button>
+      </div>
+
+      <div class="jump-backdrop hidden" id="jump-modal" role="dialog" aria-modal="true" aria-label="출동 번호 이동">
+        <div class="jump-sheet">
+          <div class="jump-sheet-head">
+            <span style="font-size:15px;font-weight:900;">원하는 출동 번호로 이동</span>
+            <button class="clear-btn" id="jump-close" type="button">닫기</button>
+          </div>
+          <div style="display:flex;gap:10px;font-size:11px;color:var(--muted);margin-bottom:10px;">
+            <span><strong style="color:#60A5FA;">파란칸</strong> = 입력됨</span>
+            <span>회색칸 = 비어 있음</span>
+          </div>
+          <div class="jump-grid" id="jump-grid"></div>
         </div>
       </div>
     </section>
@@ -2912,6 +3014,40 @@
       document.getElementById('scroll-top-btn').addEventListener('click', () => {
         const topEl = document.getElementById('slot-jump-bar') || document.body;
         topEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      // 플로팅 빠른 이동 버튼 + 번호 선택 모달
+      const jumpModal = document.getElementById('jump-modal');
+      const jumpGrid = document.getElementById('jump-grid');
+      document.getElementById('fj-top').addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      document.getElementById('fj-bottom').addEventListener('click', () => {
+        const target = document.getElementById('add-slot-btn');
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      document.getElementById('fj-pick').addEventListener('click', () => {
+        const latest = loadDay(currentDate);
+        jumpGrid.innerHTML = '';
+        latest.slots.forEach((s, i) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'jump-num' + (s && s.type ? ' filled' : '');
+          btn.textContent = `#${i + 1}`;
+          btn.addEventListener('click', () => {
+            jumpModal.classList.add('hidden');
+            const target = document.getElementById(`slot-card-${i}`);
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+          jumpGrid.appendChild(btn);
+        });
+        jumpModal.classList.remove('hidden');
+      });
+      document.getElementById('jump-close').addEventListener('click', () => {
+        jumpModal.classList.add('hidden');
+      });
+      jumpModal.addEventListener('click', (e) => {
+        if (e.target === jumpModal) jumpModal.classList.add('hidden');
       });
 
       // Calendar events
