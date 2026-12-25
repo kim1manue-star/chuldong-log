@@ -955,6 +955,7 @@
           </div>
         </div>
         <div class="cat-summary" id="day-cat-summary"></div>
+        <button class="btn secondary" id="save-daily-img-btn" type="button" style="width:100%;margin-top:10px;border-color:rgba(255,212,59,0.55);color:var(--money);font-weight:800;">일간 총계산표 이미지 저장 (A4)</button>
       </div>
 
       <!-- 오늘 주유 기록 -->
@@ -1238,6 +1239,7 @@
         <button class="btn secondary" id="copy-month-btn" type="button">요약 텍스트 보기</button>
         <a class="btn secondary" id="download-csv-btn" href="#" download="tow-settlement.csv">CSV 저장</a>
       </div>
+      <button class="btn secondary" id="save-monthly-img-btn" type="button" style="width:100%;margin-top:8px;border-color:rgba(255,212,59,0.55);color:var(--money);font-weight:800;">월간 계산표 이미지 저장 (A4)</button>
       <div class="card hidden" id="summary-text-card" style="margin-top: 10px;">
         <div class="slots-sub" style="margin-bottom: 8px;">길게 눌러서 복사해 주세요.</div>
         <textarea class="field" id="summary-textarea" readonly rows="12" style="resize: vertical; font-size: 13px; line-height: 1.5;"></textarea>
@@ -3174,6 +3176,536 @@
           renderSettings();
         });
       });
+
+      // ===== A4 이미지 저장 (Canvas 2D, 1240×1754 = A4 150dpi) =====
+      const A4_W = 1240;
+      const A4_H = 1754;
+      const FONT_FAM = "'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Pretendard',sans-serif";
+
+      function cRoundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      function cFitText(ctx, text, maxW) {
+        const s = String(text ?? '');
+        if (ctx.measureText(s).width <= maxW) return s;
+        let out = s;
+        while (out.length > 0 && ctx.measureText(out + '…').width > maxW) {
+          out = out.slice(0, -1);
+        }
+        return out + '…';
+      }
+
+      function drawKpiBox(ctx, x, y, w, h, label, value, sub, borderCol, valCol, bgCol) {
+        ctx.fillStyle = bgCol || '#FFFFFF';
+        ctx.strokeStyle = borderCol || '#D1D5DB';
+        ctx.lineWidth = 2;
+        cRoundRect(ctx, x, y, w, h, 12);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#4B5563';
+        ctx.font = `700 18px ${FONT_FAM}`;
+        ctx.textAlign = 'left';
+        ctx.fillText(cFitText(ctx, label, w - 28), x + 16, y + 32);
+        ctx.fillStyle = valCol || '#111827';
+        ctx.font = `900 28px ${FONT_FAM}`;
+        ctx.fillText(cFitText(ctx, value, w - 28), x + 16, y + 72);
+        if (sub) {
+          ctx.fillStyle = '#6B7280';
+          ctx.font = `600 15px ${FONT_FAM}`;
+          ctx.fillText(cFitText(ctx, sub, w - 28), x + 16, y + 98);
+        }
+      }
+
+      function openA4PreviewModal(dataUrl, filename, title) {
+        let modal = document.getElementById('a4-preview-modal');
+        if (!modal) {
+          modal = document.createElement('div');
+          modal.id = 'a4-preview-modal';
+          modal.style.cssText = 'position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.78);display:flex;align-items:center;justify-content:center;padding:16px;';
+          modal.innerHTML = `
+            <div style="width:100%;max-width:440px;max-height:92vh;background:#1A1C22;border:1px solid rgba(255,255,255,0.16);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span id="a4-modal-title" style="font-size:15px;font-weight:800;color:#fff;">A4 미리보기</span>
+                <button id="a4-modal-close" type="button" style="background:rgba(255,255,255,0.12);border:0;color:#fff;border-radius:8px;padding:6px 10px;font-weight:800;cursor:pointer;">닫기</button>
+              </div>
+              <div style="overflow:auto;max-height:66vh;background:#fff;border-radius:10px;padding:6px;">
+                <img id="a4-modal-img" alt="A4 정산표 미리보기" style="width:100%;height:auto;display:block;border-radius:4px;">
+              </div>
+              <div style="font-size:12px;color:#A1A1AA;text-align:center;line-height:1.45;">아래 버튼을 누르면 파일로 저장됩니다. 안 될 경우 이미지를 길게 눌러 저장해 주세요.</div>
+              <a id="a4-modal-dl" href="#" download="" style="display:block;text-align:center;background:#FFD43B;color:#101114;font-weight:900;font-size:14px;padding:12px;border-radius:10px;text-decoration:none;">PNG 이미지 다운로드 (A4)</a>
+            </div>`;
+          document.body.appendChild(modal);
+          modal.querySelector('#a4-modal-close').addEventListener('click', () => { modal.style.display = 'none'; });
+          modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
+        }
+        modal.querySelector('#a4-modal-title').textContent = title;
+        modal.querySelector('#a4-modal-img').src = dataUrl;
+        const dl = modal.querySelector('#a4-modal-dl');
+        dl.href = dataUrl;
+        dl.download = filename;
+        modal.style.display = 'flex';
+      }
+
+      function triggerDownloadPng(canvas, filename, title) {
+        const dataUrl = canvas.toDataURL('image/png');
+        try {
+          const a = document.createElement('a');
+          a.href = dataUrl;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        } catch (e) {}
+        openA4PreviewModal(dataUrl, filename, title);
+        showToast('A4 이미지가 생성되었습니다.');
+      }
+
+      function nowStampStr() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      }
+
+      function generateDailyA4Png() {
+        const data = loadDay(currentDate);
+        const isHoliday = isEffectiveHoliday(currentDate, data);
+        const fuelPrices = getFuelPrices();
+        const filled = [];
+        let sumBase = 0, sumSurcharge = 0, sumTotal = 0, sumDirect = 0;
+
+        data.slots.forEach((slot, idx) => {
+          const c = calcSlot(slot, isHoliday, fuelPrices);
+          if (!c.filled) return;
+          sumBase += c.base;
+          sumSurcharge += c.surcharge;
+          sumTotal += c.total;
+          sumDirect += (c.directFinalAmt || 0);
+          filled.push({ idx: idx + 1, slot, calc: c });
+        });
+        const sumNet = Math.round(sumTotal * 0.75);
+        const fuelAmt = Math.max(0, Number(data.fuelAmount) || 0);
+        const fuelIsCard = data.fuelPayType === 'card';
+        const selfFuel = fuelIsCard ? 0 : fuelAmt;
+        const maints = loadMaint().filter(m => m.date === currentDate);
+        const maintSum = maints.reduce((s, m) => s + (Number(m.amount) || 0), 0);
+        const dayExpTotal = selfFuel + maintSum;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = A4_W;
+        canvas.height = A4_H;
+        const ctx = canvas.getContext('2d');
+
+        // White A4 background
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, A4_W, A4_H);
+
+        const pad = 54;
+        const innerW = A4_W - pad * 2;
+        let y = 58;
+
+        // Top header bar
+        ctx.fillStyle = '#111827';
+        cRoundRect(ctx, pad, y, innerW, 92, 14);
+        ctx.fill();
+        ctx.fillStyle = '#FFD43B';
+        ctx.font = `900 34px ${FONT_FAM}`;
+        ctx.textAlign = 'left';
+        ctx.fillText('출동일지 · 일간 총계산표', pad + 26, y + 48);
+        ctx.fillStyle = '#E5E7EB';
+        ctx.font = `700 20px ${FONT_FAM}`;
+        const [yy, mm, dd] = currentDate.split('-');
+        const dow = DOW_KR[parseDate(currentDate).getDay()];
+        ctx.fillText(`${yy}년 ${Number(mm)}월 ${Number(dd)}일 (${dow}) · ${isHoliday ? '휴일 기준' : '평일 기준'}`, pad + 26, y + 78);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#FFD43B';
+        ctx.font = `900 30px ${FONT_FAM}`;
+        ctx.fillText(`총 ${filled.length}건`, pad + innerW - 26, y + 58);
+
+        y += 116;
+
+        // 4 KPI Boxes
+        const gap = 14;
+        const boxW = (innerW - gap * 3) / 4;
+        drawKpiBox(ctx, pad, y, boxW, 114, '출동 총액 (수수료 전)', `${won(sumTotal)}원`, `기본 ${won(sumBase)} · 할증 ${won(sumSurcharge)}`, '#D97706', '#92400E', '#FFFBEB');
+        drawKpiBox(ctx, pad + (boxW + gap), y, boxW, 114, '실수령액 (75%)', `${won(sumNet)}원`, `수수료 25% (${won(sumTotal - sumNet)}원)`, '#16A34A', '#166534', '#F0FDF4');
+        drawKpiBox(ctx, pad + (boxW + gap) * 2, y, boxW, 114, '고객 직접 실비 (별도)', `${won(sumDirect)}원`, '월급 합산 제외', '#7C3AED', '#5B21B6', '#F5F3FF');
+        drawKpiBox(ctx, pad + (boxW + gap) * 3, y, boxW, 114, '차량 지출 (별도)', `${won(dayExpTotal)}원`, `내카드주유 ${won(selfFuel)} · 정비 ${won(maintSum)}`, '#DC2626', '#991B1B', '#FEF2F2');
+
+        y += 140;
+
+        // Table Header
+        const cols = [
+          { label: '#', w: 50, align: 'center' },
+          { label: '차종', w: 96, align: 'center' },
+          { label: '항목', w: 120, align: 'center' },
+          { label: '시간대', w: 118, align: 'center' },
+          { label: '기본', w: 100, align: 'right' },
+          { label: '할증·추가 상세', w: 298, align: 'left' },
+          { label: '총액', w: 116, align: 'right' },
+          { label: '실수령(75%)', w: 120, align: 'right' },
+          { label: '고객실비', w: 114, align: 'right' },
+        ];
+        // Scale row height dynamically so even 35+ rows fit neatly on A4!
+        const hasFooterExtra = (fuelAmt > 0 || maints.length > 0);
+        const availH = (A4_H - 92 - (hasFooterExtra ? 96 : 0)) - (y + 42);
+        const nRows = Math.max(filled.length, 1);
+        const rowH = Math.max(24, Math.min(44, Math.floor(availH / nRows)));
+        const fontSize = rowH >= 38 ? 16 : rowH >= 31 ? 14 : rowH >= 26 ? 12.5 : 11.5;
+
+        ctx.fillStyle = '#1F2937';
+        ctx.fillRect(pad, y, innerW, 42);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `800 15.5px ${FONT_FAM}`;
+        let cx = pad;
+        cols.forEach(c => {
+          ctx.textAlign = c.align;
+          const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 10 : cx + 10);
+          ctx.fillText(c.label, tx, y + 27);
+          cx += c.w;
+        });
+        y += 42;
+
+        if (filled.length === 0) {
+          ctx.strokeStyle = '#D1D5DB';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(pad, y, innerW, 64);
+          ctx.fillStyle = '#6B7280';
+          ctx.font = `700 18px ${FONT_FAM}`;
+          ctx.textAlign = 'center';
+          ctx.fillText('입력된 출동 내역이 없습니다.', pad + innerW / 2, y + 39);
+          y += 64;
+        } else {
+          filled.forEach((item, i) => {
+            const { idx, slot, calc } = item;
+            const vClass = slot.vehicleClass || 'normal';
+            const vName = vClass === 'special' ? '특장' : (vClass === 'medium' ? '중형특장' : '일반');
+            const tMeta = TYPE_MAP[slot.type];
+            const net = Math.round(calc.total * 0.75);
+            const detail = calc.parts.slice(1).join(' · ') || '-';
+            const cells = [
+              String(idx),
+              vName,
+              tMeta ? tMeta.label : slot.type,
+              calc.bandLabel.replace('평일 ', '').replace('휴일 ', '휴/'),
+              won(calc.base),
+              detail,
+              won(calc.total),
+              won(net),
+              calc.directFinalAmt > 0 ? won(calc.directFinalAmt) : '-'
+            ];
+
+            ctx.fillStyle = i % 2 === 1 ? '#F9FAFB' : '#FFFFFF';
+            ctx.fillRect(pad, y, innerW, rowH);
+            ctx.strokeStyle = '#E5E7EB';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(pad, y, innerW, rowH);
+
+            cx = pad;
+            cols.forEach((c, ci) => {
+              ctx.textAlign = c.align;
+              const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 8 : cx + 8);
+              const ty = y + Math.round(rowH * 0.64);
+              let col = '#111827';
+              let weight = '600';
+              if (ci === 0) { col = '#1D4ED8'; weight = '800'; }
+              if (ci === 6) { col = '#92400E'; weight = '800'; }
+              if (ci === 7) { col = '#166534'; weight = '800'; }
+              if (ci === 8 && calc.directFinalAmt > 0) { col = '#6D28D9'; weight = '800'; }
+              ctx.fillStyle = col;
+              ctx.font = `${weight} ${fontSize}px ${FONT_FAM}`;
+              ctx.fillText(cFitText(ctx, cells[ci], c.w - 14), tx, ty);
+              cx += c.w;
+            });
+            y += rowH;
+          });
+        }
+
+        // Total row
+        ctx.fillStyle = '#FEF3C7';
+        ctx.fillRect(pad, y, innerW, 44);
+        ctx.strokeStyle = '#D97706';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(pad, y, innerW, 44);
+        ctx.fillStyle = '#111827';
+        ctx.font = `900 17px ${FONT_FAM}`;
+        ctx.textAlign = 'left';
+        ctx.fillText(`합계 (${filled.length}건)`, pad + 14, y + 29);
+
+        // Right-aligned totals in matching columns
+        const colEnd = (idx) => {
+          let s = pad;
+          for (let k = 0; k <= idx; k++) s += cols[k].w;
+          return s - 8;
+        };
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#111827';
+        ctx.fillText(won(sumBase), colEnd(4), y + 29);
+        ctx.fillStyle = '#92400E';
+        ctx.fillText(won(sumTotal), colEnd(6), y + 29);
+        ctx.fillStyle = '#166534';
+        ctx.fillText(won(sumNet), colEnd(7), y + 29);
+        ctx.fillStyle = '#6D28D9';
+        ctx.fillText(sumDirect > 0 ? won(sumDirect) : '-', colEnd(8), y + 29);
+        y += 58;
+
+        // Fuel / Maint extra notes
+        if (hasFooterExtra && y + 70 < A4_H - 60) {
+          ctx.fillStyle = '#F9FAFB';
+          ctx.strokeStyle = '#D1D5DB';
+          ctx.lineWidth = 1.5;
+          cRoundRect(ctx, pad, y, innerW, 74, 10);
+          ctx.fill();
+          ctx.stroke();
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#374151';
+          ctx.font = `800 16px ${FONT_FAM}`;
+          ctx.fillText('차량 지출 참고 (출동 정산 합계와 별도)', pad + 16, y + 28);
+          const noteParts = [];
+          if (fuelAmt > 0) noteParts.push(`주유 ${won(fuelAmt)}원 (${fuelIsCard ? '주유카드 지원 · 지출 제외' : '내 카드'}${data.fuelMemo ? ' / ' + data.fuelMemo : ''})`);
+          maints.forEach(m => noteParts.push(`${m.category || '정비'} ${won(m.amount || 0)}원${m.memo ? ' (' + m.memo + ')' : ''}`));
+          ctx.fillStyle = '#4B5563';
+          ctx.font = `600 15px ${FONT_FAM}`;
+          ctx.fillText(cFitText(ctx, noteParts.join('  |  '), innerW - 32), pad + 16, y + 54);
+        }
+
+        // Footer
+        ctx.fillStyle = '#9CA3AF';
+        ctx.font = `600 14px ${FONT_FAM}`;
+        ctx.textAlign = 'left';
+        ctx.fillText('출동일지 · A4 인쇄용 자동 생성 정산표 (1240×1754px)', pad, A4_H - 36);
+        ctx.textAlign = 'right';
+        ctx.fillText(`생성 시각: ${nowStampStr()}`, pad + innerW, A4_H - 36);
+
+        triggerDownloadPng(canvas, `출동일지_일간_${currentDate}.png`, `일간 총계산표 (A4 · ${currentDate})`);
+      }
+
+      function generateMonthlyA4Png() {
+        const md = gatherMonthData(viewYear, viewMonth);
+        const monthStr = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}`;
+        const canvas = document.createElement('canvas');
+        canvas.width = A4_W;
+        canvas.height = A4_H;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, A4_W, A4_H);
+
+        const pad = 54;
+        const innerW = A4_W - pad * 2;
+        let y = 58;
+
+        // Header
+        ctx.fillStyle = '#111827';
+        cRoundRect(ctx, pad, y, innerW, 92, 14);
+        ctx.fill();
+        ctx.fillStyle = '#FFD43B';
+        ctx.font = `900 34px ${FONT_FAM}`;
+        ctx.textAlign = 'left';
+        ctx.fillText('출동일지 · 월간 계산표', pad + 26, y + 48);
+        ctx.fillStyle = '#E5E7EB';
+        ctx.font = `700 20px ${FONT_FAM}`;
+        ctx.fillText(`${viewYear}년 ${viewMonth + 1}월 정산 요약 · 출동 ${md.activeDays}일`, pad + 26, y + 78);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#FFD43B';
+        ctx.font = `900 30px ${FONT_FAM}`;
+        ctx.fillText(`총 ${md.count}건`, pad + innerW - 26, y + 58);
+
+        y += 116;
+
+        // Gather direct customer amount per day
+        let monthDirect = 0;
+        const dayDirectMap = {};
+        const lastDay = new Date(viewYear, viewMonth + 1, 0).getDate();
+        const fp = getFuelPrices();
+        const dayRows = [];
+        for (let d = 1; d <= lastDay; d++) {
+          const ds = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const dd = loadDay(ds);
+          const hol = isEffectiveHoliday(ds, dd);
+          let cnt = 0, tot = 0, dir = 0;
+          dd.slots.forEach(s => {
+            const c = calcSlot(s, hol, fp);
+            if (!c.filled) return;
+            cnt++; tot += c.total; dir += (c.directFinalAmt || 0);
+          });
+          const fAmt = Math.max(0, Number(dd.fuelAmount) || 0);
+          const fCard = dd.fuelPayType === 'card';
+          const fSelf = fCard ? 0 : fAmt;
+          const mSum = loadMaint().filter(m => m.date === ds).reduce((a, b) => a + (Number(b.amount) || 0), 0);
+          if (dir > 0) { monthDirect += dir; dayDirectMap[ds] = dir; }
+          if (cnt > 0 || fAmt > 0 || mSum > 0) {
+            dayRows.push({
+              date: ds,
+              label: `${viewMonth + 1}/${d}(${DOW_KR[parseDate(ds).getDay()]})`,
+              cnt, tot, net: Math.round(tot * 0.75), dir, fSelf, fCardAmt: fCard ? fAmt : 0, mSum
+            });
+          }
+        }
+
+        const gap = 14;
+        const boxW = (innerW - gap * 3) / 4;
+        drawKpiBox(ctx, pad, y, boxW, 114, '월 출동 총액 (수수료 전)', `${won(md.revenue)}원`, `기본 ${won(md.base)} · 할증 ${won(md.surcharge)}`, '#D97706', '#92400E', '#FFFBEB');
+        drawKpiBox(ctx, pad + (boxW + gap), y, boxW, 114, '월 실수령액 (75%)', `${won(md.takeHome)}원`, `수수료 25% (${won(md.revenue - md.takeHome)}원)`, '#16A34A', '#166534', '#F0FDF4');
+        drawKpiBox(ctx, pad + (boxW + gap) * 2, y, boxW, 114, '고객 직접 실비 (별도)', `${won(monthDirect)}원`, '월급 합산 제외', '#7C3AED', '#5B21B6', '#F5F3FF');
+        drawKpiBox(ctx, pad + (boxW + gap) * 3, y, boxW, 114, '월 차량 지출 (별도)', `${won(md.totalExpense)}원`, `주유 ${won(md.fuelSpendTotal)} · 정비 ${won(md.maintTotal)}`, '#DC2626', '#991B1B', '#FEF2F2');
+        y += 140;
+
+        // Section 1: 종류별 합계 (4×2 compact grid table)
+        ctx.fillStyle = '#111827';
+        ctx.font = `900 20px ${FONT_FAM}`;
+        ctx.textAlign = 'left';
+        ctx.fillText('1. 항목별 합계', pad, y + 20);
+        y += 30;
+
+        const halfW = (innerW - 16) / 2;
+        TYPES.forEach((t, i) => {
+          const col = i % 2;
+          const row = Math.floor(i / 2);
+          const bx = pad + col * (halfW + 16);
+          const by = y + row * 38;
+          ctx.fillStyle = row % 2 === 0 ? '#F9FAFB' : '#FFFFFF';
+          ctx.fillRect(bx, by, halfW, 38);
+          ctx.strokeStyle = '#E5E7EB';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx, by, halfW, 38);
+          const info = md.byType[t.id] || { count: 0, sum: 0 };
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#111827';
+          ctx.font = `700 15.5px ${FONT_FAM}`;
+          ctx.fillText(t.label, bx + 12, by + 25);
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#1D4ED8';
+          ctx.fillText(`${info.count}건`, bx + halfW - 150, by + 25);
+          ctx.fillStyle = '#92400E';
+          ctx.font = `800 15.5px ${FONT_FAM}`;
+          ctx.fillText(`${won(info.sum)}원`, bx + halfW - 12, by + 25);
+        });
+        y += Math.ceil(TYPES.length / 2) * 38 + 26;
+
+        // Section 2: 날짜별 정산 내역
+        ctx.fillStyle = '#111827';
+        ctx.font = `900 20px ${FONT_FAM}`;
+        ctx.textAlign = 'left';
+        ctx.fillText('2. 날짜별 정산 내역 (기록 있는 날)', pad, y + 20);
+        y += 32;
+
+        const dCols = [
+          { label: '날짜', w: 150, align: 'center' },
+          { label: '건수', w: 80, align: 'center' },
+          { label: '출동 총액', w: 165, align: 'right' },
+          { label: '실수령(75%)', w: 165, align: 'right' },
+          { label: '고객실비(별도)', w: 150, align: 'right' },
+          { label: '내카드주유', w: 145, align: 'right' },
+          { label: '주유카드지원', w: 142, align: 'right' },
+          { label: '정비·수리', w: 135, align: 'right' },
+        ];
+
+        const availH = (A4_H - 94) - (y + 42);
+        const rH = Math.max(22, Math.min(36, Math.floor(availH / Math.max(dayRows.length, 1))));
+        const rFont = rH >= 32 ? 15 : rH >= 26 ? 13.5 : 12;
+
+        ctx.fillStyle = '#1F2937';
+        ctx.fillRect(pad, y, innerW, 40);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `800 15px ${FONT_FAM}`;
+        let cx = pad;
+        dCols.forEach(c => {
+          ctx.textAlign = c.align;
+          const tx = c.align === 'center' ? cx + c.w / 2 : cx + c.w - 10;
+          ctx.fillText(c.label, tx, y + 26);
+          cx += c.w;
+        });
+        y += 40;
+
+        if (dayRows.length === 0) {
+          ctx.strokeStyle = '#D1D5DB';
+          ctx.strokeRect(pad, y, innerW, 56);
+          ctx.fillStyle = '#6B7280';
+          ctx.font = `700 17px ${FONT_FAM}`;
+          ctx.textAlign = 'center';
+          ctx.fillText('이번 달 기록된 내역이 없습니다.', pad + innerW / 2, y + 35);
+          y += 56;
+        } else {
+          dayRows.forEach((r, i) => {
+            ctx.fillStyle = i % 2 === 1 ? '#F9FAFB' : '#FFFFFF';
+            ctx.fillRect(pad, y, innerW, rH);
+            ctx.strokeStyle = '#E5E7EB';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(pad, y, innerW, rH);
+            const vals = [
+              r.label,
+              r.cnt > 0 ? `${r.cnt}건` : '-',
+              r.tot > 0 ? won(r.tot) : '-',
+              r.net > 0 ? won(r.net) : '-',
+              r.dir > 0 ? won(r.dir) : '-',
+              r.fSelf > 0 ? won(r.fSelf) : '-',
+              r.fCardAmt > 0 ? won(r.fCardAmt) : '-',
+              r.mSum > 0 ? won(r.mSum) : '-'
+            ];
+            cx = pad;
+            dCols.forEach((c, ci) => {
+              ctx.textAlign = c.align;
+              const tx = c.align === 'center' ? cx + c.w / 2 : cx + c.w - 10;
+              let col = '#111827';
+              let wt = '600';
+              if (ci === 1 && r.cnt > 0) { col = '#1D4ED8'; wt = '800'; }
+              if (ci === 2 && r.tot > 0) { col = '#92400E'; wt = '800'; }
+              if (ci === 3 && r.net > 0) { col = '#166534'; wt = '800'; }
+              if (ci === 4 && r.dir > 0) { col = '#6D28D9'; wt = '800'; }
+              if ((ci === 5 && r.fSelf > 0) || (ci === 7 && r.mSum > 0)) { col = '#DC2626'; wt = '700'; }
+              if (ci === 6 && r.fCardAmt > 0) { col = '#2563EB'; wt = '700'; }
+              ctx.fillStyle = col;
+              ctx.font = `${wt} ${rFont}px ${FONT_FAM}`;
+              ctx.fillText(vals[ci], tx, y + Math.round(rH * 0.65));
+              cx += c.w;
+            });
+            y += rH;
+          });
+        }
+
+        // Totals Row
+        const totCard = dayRows.reduce((s, r) => s + r.fCardAmt, 0);
+        ctx.fillStyle = '#FEF3C7';
+        ctx.fillRect(pad, y, innerW, 42);
+        ctx.strokeStyle = '#D97706';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(pad, y, innerW, 42);
+        const totVals = ['월 합계', `${md.count}건`, won(md.revenue), won(md.takeHome), won(monthDirect), won(md.fuelSpendTotal), won(totCard), won(md.maintTotal)];
+        cx = pad;
+        dCols.forEach((c, ci) => {
+          ctx.textAlign = c.align;
+          const tx = c.align === 'center' ? cx + c.w / 2 : cx + c.w - 10;
+          ctx.font = `900 15.5px ${FONT_FAM}`;
+          ctx.fillStyle = ci === 2 ? '#92400E' : ci === 3 ? '#166534' : ci === 4 ? '#6D28D9' : (ci === 5 || ci === 7) ? '#B91C1C' : ci === 6 ? '#1D4ED8' : '#111827';
+          ctx.fillText(totVals[ci], tx, y + 27);
+          cx += c.w;
+        });
+
+        // Footer
+        ctx.fillStyle = '#9CA3AF';
+        ctx.font = `600 14px ${FONT_FAM}`;
+        ctx.textAlign = 'left';
+        ctx.fillText('출동일지 · A4 인쇄용 자동 생성 월간 계산표 (1240×1754px)', pad, A4_H - 36);
+        ctx.textAlign = 'right';
+        ctx.fillText(`생성 시각: ${nowStampStr()}`, pad + innerW, A4_H - 36);
+
+        triggerDownloadPng(canvas, `출동일지_월간_${monthStr}.png`, `월간 계산표 (A4 · ${viewYear}년 ${viewMonth + 1}월)`);
+      }
+
+      document.getElementById('save-daily-img-btn').addEventListener('click', generateDailyA4Png);
+      document.getElementById('save-monthly-img-btn').addEventListener('click', generateMonthlyA4Png);
 
       // Init + 1분마다 현재 시각 할증 자동 갱신
       renderDaily();
