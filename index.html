@@ -2201,12 +2201,12 @@
 
               if (curOver > 0) {
                 const floor10k = Math.floor(stdDirect / 10000) * 10000;
-                const floor5k = Math.floor(stdDirect / 5000) * 5000;
+                const floor1k = Math.floor(stdDirect / 1000) * 1000;
                 const qRow = document.createElement('div');
                 qRow.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:5px;';
                 [
                   { label: '정가(0)', val: 0, note: won(stdDirect) },
-                  { label: '5천원 끊기', val: floor5k, note: won(floor5k) },
+                  { label: '천원 끊기', val: floor1k, note: won(floor1k) },
                   { label: '만원 끊기', val: floor10k, note: won(floor10k) }
                 ].forEach(opt => {
                   const qb = document.createElement('button');
