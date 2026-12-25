@@ -3348,7 +3348,7 @@
 
       function generateDailyA4Png() {
         const data = loadDay(currentDate);
-        const isHoliday = isEffectiveHoliday(currentDate, data);
+        const isHoliday = getDayInfo(currentDate).isHoliday;
         const fuelPrices = getFuelPrices();
         const filled = [];
         let sumBase = 0, sumSurcharge = 0, sumTotal = 0, sumDirect = 0;
@@ -3363,10 +3363,11 @@
           filled.push({ idx: idx + 1, slot, calc: c });
         });
         const sumNet = Math.round(sumTotal * 0.75);
-        const fuelAmt = Math.max(0, Number(data.fuelAmount) || 0);
-        const fuelIsCard = data.fuelPayType === 'card';
+        const fl = getFuelLog(currentDate);
+        const fuelAmt = Math.max(0, Number(fl.amount) || 0);
+        const fuelIsCard = fl.payType === 'card';
         const selfFuel = fuelIsCard ? 0 : fuelAmt;
-        const maints = loadMaint().filter(m => m.date === currentDate);
+        const maints = getMaintItems().filter(m => m.date === currentDate);
         const maintSum = maints.reduce((s, m) => s + (Number(m.amount) || 0), 0);
         const dayExpTotal = selfFuel + maintSum;
 
@@ -3394,7 +3395,7 @@
         ctx.fillStyle = '#E5E7EB';
         ctx.font = `700 20px ${FONT_FAM}`;
         const [yy, mm, dd] = currentDate.split('-');
-        const dow = DOW_KR[parseDate(currentDate).getDay()];
+        const dow = DOW_NAMES[parseDate(currentDate).getDay()];
         ctx.fillText(`${yy}년 ${Number(mm)}월 ${Number(dd)}일 (${dow}) · ${isHoliday ? '휴일 기준' : '평일 기준'}`, pad + 26, y + 78);
 
         ctx.textAlign = 'right';
@@ -3542,7 +3543,7 @@
           ctx.font = `800 16px ${FONT_FAM}`;
           ctx.fillText('차량 지출 참고 (출동 정산 합계와 별도)', pad + 16, y + 28);
           const noteParts = [];
-          if (fuelAmt > 0) noteParts.push(`주유 ${won(fuelAmt)}원 (${fuelIsCard ? '주유카드 지원 · 지출 제외' : '내 카드'}${data.fuelMemo ? ' / ' + data.fuelMemo : ''})`);
+          if (fuelAmt > 0) noteParts.push(`주유 ${won(fuelAmt)}원 (${fuelIsCard ? '주유카드 지원 · 지출 제외' : '내 카드'}${fl.memo ? ' / ' + fl.memo : ''})`);
           maints.forEach(m => noteParts.push(`${m.category || '정비'} ${won(m.amount || 0)}원${m.memo ? ' (' + m.memo + ')' : ''}`));
           ctx.fillStyle = '#4B5563';
           ctx.font = `600 15px ${FONT_FAM}`;
@@ -3561,7 +3562,10 @@
       }
 
       function generateMonthlyA4Png() {
-        const md = gatherMonthData(viewYear, viewMonth);
+        const md = gatherMonthData(currentMonth);
+        const [vYear, vMonth1] = currentMonth.split('-').map(Number);
+        const viewYear = vYear;
+        const viewMonth = vMonth1 - 1;
         const monthStr = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}`;
         const canvas = document.createElement('canvas');
         canvas.width = A4_W;
@@ -3590,7 +3594,7 @@
         ctx.textAlign = 'right';
         ctx.fillStyle = '#FFD43B';
         ctx.font = `900 30px ${FONT_FAM}`;
-        ctx.fillText(`총 ${md.count}건`, pad + innerW - 26, y + 58);
+        ctx.fillText(`총 ${md.totalCount}건`, pad + innerW - 26, y + 58);
 
         y += 116;
 
@@ -3603,22 +3607,23 @@
         for (let d = 1; d <= lastDay; d++) {
           const ds = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
           const dd = loadDay(ds);
-          const hol = isEffectiveHoliday(ds, dd);
+          const hol = getDayInfo(ds).isHoliday;
           let cnt = 0, tot = 0, dir = 0;
           dd.slots.forEach(s => {
             const c = calcSlot(s, hol, fp);
             if (!c.filled) return;
             cnt++; tot += c.total; dir += (c.directFinalAmt || 0);
           });
-          const fAmt = Math.max(0, Number(dd.fuelAmount) || 0);
-          const fCard = dd.fuelPayType === 'card';
+          const fl = getFuelLog(ds);
+          const fAmt = Math.max(0, Number(fl.amount) || 0);
+          const fCard = fl.payType === 'card';
           const fSelf = fCard ? 0 : fAmt;
-          const mSum = loadMaint().filter(m => m.date === ds).reduce((a, b) => a + (Number(b.amount) || 0), 0);
+          const mSum = getMaintItems().filter(m => m.date === ds).reduce((a, b) => a + (Number(b.amount) || 0), 0);
           if (dir > 0) { monthDirect += dir; dayDirectMap[ds] = dir; }
           if (cnt > 0 || fAmt > 0 || mSum > 0) {
             dayRows.push({
               date: ds,
-              label: `${viewMonth + 1}/${d}(${DOW_KR[parseDate(ds).getDay()]})`,
+              label: `${viewMonth + 1}/${d}(${DOW_NAMES[parseDate(ds).getDay()]})`,
               cnt, tot, net: Math.round(tot * 0.75), dir, fSelf, fCardAmt: fCard ? fAmt : 0, mSum
             });
           }
@@ -3626,7 +3631,7 @@
 
         const gap = 14;
         const boxW = (innerW - gap * 3) / 4;
-        drawKpiBox(ctx, pad, y, boxW, 114, '월 출동 총액 (수수료 전)', `${won(md.revenue)}원`, `기본 ${won(md.base)} · 할증 ${won(md.surcharge)}`, '#D97706', '#92400E', '#FFFBEB');
+        drawKpiBox(ctx, pad, y, boxW, 114, '월 출동 총액 (수수료 전)', `${won(md.revenue)}원`, `기본 ${won(md.totalBase)} · 할증 ${won(md.totalSurcharge)}`, '#D97706', '#92400E', '#FFFBEB');
         drawKpiBox(ctx, pad + (boxW + gap), y, boxW, 114, '월 실수령액 (75%)', `${won(md.takeHome)}원`, `수수료 25% (${won(md.revenue - md.takeHome)}원)`, '#16A34A', '#166534', '#F0FDF4');
         drawKpiBox(ctx, pad + (boxW + gap) * 2, y, boxW, 114, '고객 직접 실비 (별도)', `${won(monthDirect)}원`, '월급 합산 제외', '#7C3AED', '#5B21B6', '#F5F3FF');
         drawKpiBox(ctx, pad + (boxW + gap) * 3, y, boxW, 114, '월 차량 지출 (별도)', `${won(md.totalExpense)}원`, `주유 ${won(md.fuelSpendTotal)} · 정비 ${won(md.maintTotal)}`, '#DC2626', '#991B1B', '#FEF2F2');
@@ -3752,7 +3757,7 @@
         ctx.strokeStyle = '#D97706';
         ctx.lineWidth = 1.5;
         ctx.strokeRect(pad, y, innerW, 42);
-        const totVals = ['월 합계', `${md.count}건`, won(md.revenue), won(md.takeHome), won(monthDirect), won(md.fuelSpendTotal), won(totCard), won(md.maintTotal)];
+        const totVals = ['월 합계', `${md.totalCount}건`, won(md.revenue), won(md.takeHome), won(monthDirect), won(md.fuelSpendTotal), won(totCard), won(md.maintTotal)];
         cx = pad;
         dCols.forEach((c, ci) => {
           ctx.textAlign = c.align;
@@ -3775,14 +3780,17 @@
       }
 
       function generateCalendarA4Png() {
-        const md = gatherMonthData(viewYear, viewMonth);
+        const md = gatherMonthData(currentMonth);
+        const [vYear, vMonth1] = currentMonth.split('-').map(Number);
+        const viewYear = vYear;
+        const viewMonth = vMonth1 - 1;
         const monthStr = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}`;
         const firstDow = new Date(viewYear, viewMonth, 1).getDay();
         const lastDay = new Date(viewYear, viewMonth + 1, 0).getDate();
         const totalCells = firstDow + lastDay;
         const numWeeks = Math.ceil(totalCells / 7);
         const fp = getFuelPrices();
-        const maintAll = loadMaint();
+        const maintAll = getMaintItems();
         const today = todayStr();
 
         let monthDirect = 0;
@@ -3790,15 +3798,16 @@
         for (let d = 1; d <= lastDay; d++) {
           const ds = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
           const dd = loadDay(ds);
-          const hol = isEffectiveHoliday(ds, dd);
+          const hol = getDayInfo(ds).isHoliday;
           let cnt = 0, tot = 0, dir = 0;
           dd.slots.forEach(s => {
             const c = calcSlot(s, hol, fp);
             if (!c.filled) return;
             cnt++; tot += c.total; dir += (c.directFinalAmt || 0);
           });
-          const fAmt = Math.max(0, Number(dd.fuelAmount) || 0);
-          const fCard = dd.fuelPayType === 'card';
+          const fl = getFuelLog(ds);
+          const fAmt = Math.max(0, Number(fl.amount) || 0);
+          const fCard = fl.payType === 'card';
           const maints = maintAll.filter(m => m.date === ds);
           const cats = [];
           maints.forEach(m => {
@@ -3832,7 +3841,7 @@
         ctx.fillText(`출동일지 · ${viewYear}년 ${viewMonth + 1}월 달력`, pad + 26, y + 48);
         ctx.fillStyle = '#E5E7EB';
         ctx.font = `700 20px ${FONT_FAM}`;
-        ctx.fillText(`출동 ${md.activeDays}일 · 총 ${md.count}건 · A4 인쇄용 월간 달력`, pad + 26, y + 78);
+        ctx.fillText(`출동 ${md.activeDays}일 · 총 ${md.totalCount}건 · A4 인쇄용 월간 달력`, pad + 26, y + 78);
 
         ctx.textAlign = 'right';
         ctx.fillStyle = '#FFD43B';
@@ -3843,7 +3852,7 @@
         // 4 KPI Boxes
         const gap = 12;
         const boxW = (innerW - gap * 3) / 4;
-        drawKpiBox(ctx, pad, y, boxW, 108, '월 출동 총액 (수수료 전)', `${won(md.revenue)}원`, `총 ${md.count}건`, '#D97706', '#92400E', '#FFFBEB');
+        drawKpiBox(ctx, pad, y, boxW, 108, '월 출동 총액 (수수료 전)', `${won(md.revenue)}원`, `총 ${md.totalCount}건`, '#D97706', '#92400E', '#FFFBEB');
         drawKpiBox(ctx, pad + (boxW + gap), y, boxW, 108, '월 실수령액 (75%)', `${won(md.takeHome)}원`, '회사 수수료 25% 제외', '#16A34A', '#166534', '#F0FDF4');
         drawKpiBox(ctx, pad + (boxW + gap) * 2, y, boxW, 108, '고객 직접 실비 (별도)', `${won(monthDirect)}원`, '월급 합산 제외', '#7C3AED', '#5B21B6', '#F5F3FF');
         drawKpiBox(ctx, pad + (boxW + gap) * 3, y, boxW, 108, '월 차량 지출 (별도)', `${won(md.totalExpense)}원`, `주유 ${won(md.fuelSpendTotal)} · 정비 ${won(md.maintTotal)}`, '#DC2626', '#991B1B', '#FEF2F2');
@@ -3871,12 +3880,12 @@
         const gridAvailH = (A4_H - 122) - y;
         const cellH = Math.floor(gridAvailH / numWeeks);
         const catColors = {
-          '엔진오일': '#7C3AED',
-          '타이어': '#0891B2',
-          '수리': '#DC2626',
-          '소모품': '#2563EB',
-          '세차': '#2563EB',
-          '기타': '#2563EB'
+          'oil': '#7C3AED',
+          'tire': '#0891B2',
+          'repair': '#DC2626',
+          'consumable': '#2563EB',
+          'wash': '#2563EB',
+          'etc': '#2563EB'
         };
 
         for (let w = 0; w < numWeeks; w++) {
@@ -4016,9 +4025,9 @@
         triggerDownloadPng(canvas, `출동일지_달력_${monthStr}.jpg`, `월간 달력 사진 (A4 · ${viewYear}년 ${viewMonth + 1}월)`);
       }
 
-      document.getElementById('save-daily-img-btn').addEventListener('click', generateDailyA4Png);
-      document.getElementById('save-calendar-img-btn').addEventListener('click', generateCalendarA4Png);
-      document.getElementById('save-monthly-img-btn').addEventListener('click', generateMonthlyA4Png);
+      document.getElementById('save-daily-img-btn').addEventListener('click', () => { try { generateDailyA4Png(); } catch (err) { showToast('이미지 생성 오류: ' + (err && err.message || err)); } });
+      document.getElementById('save-calendar-img-btn').addEventListener('click', () => { try { generateCalendarA4Png(); } catch (err) { showToast('달력 생성 오류: ' + (err && err.message || err)); } });
+      document.getElementById('save-monthly-img-btn').addEventListener('click', () => { try { generateMonthlyA4Png(); } catch (err) { showToast('월간 이미지 생성 오류: ' + (err && err.message || err)); } });
 
       // Init + 1분마다 현재 시각 할증 자동 갱신
       renderDaily();
