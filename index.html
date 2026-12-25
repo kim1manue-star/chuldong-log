@@ -900,6 +900,9 @@
         <span class="slots-sub" id="slots-sub">기본 10칸</span>
       </div>
 
+      <!-- 빠른 이동 바 (10건 단위 + 맨 아래 이동) -->
+      <div class="month-pills" id="slot-jump-bar" style="padding: 2px 0 8px;"></div>
+
       <!-- 새 입력 기준 시간대 선택 (오늘=실시간 / 과거=시간대별 직접 선택) -->
       <div class="card" style="padding: 12px; margin-bottom: 10px;">
         <div class="fuel-card-head" style="margin-bottom: 8px;">
@@ -914,6 +917,10 @@
       <div class="btn-row" style="margin-top: 12px;">
         <button class="btn" id="add-slot-btn" type="button">+ 출동 추가</button>
         <button class="btn secondary" id="add-five-btn" type="button">+ 5칸 추가</button>
+      </div>
+      <div class="btn-row" style="margin-top: 8px;">
+        <button class="btn secondary" id="remove-slot-btn" type="button" style="color:var(--red);">− 마지막 칸 지우기</button>
+        <button class="btn secondary" id="scroll-top-btn" type="button">↑ 맨 위로</button>
       </div>
 
       <div class="sticky-sum" id="sticky-sum">
@@ -1473,7 +1480,7 @@
             slots: Array.from({ length: 10 }, (_, i) => getDefaultSlot(i, info.isHoliday, dateStr))
           };
         }
-        const count = Math.max(10, saved.count || saved.slots.length);
+        const count = Math.max(1, saved.count || saved.slots.length);
         const slots = [];
         for (let i = 0; i < count; i++) {
           const s = saved.slots[i];
@@ -1837,6 +1844,34 @@
         const listEl = document.getElementById('slots-list');
         listEl.innerHTML = '';
 
+        // 빠른 이동 바 생성 (맨 아래 + 10건 단위 구간)
+        const jumpEl = document.getElementById('slot-jump-bar');
+        if (jumpEl) {
+          jumpEl.innerHTML = '';
+          const bottomBtn = document.createElement('button');
+          bottomBtn.type = 'button';
+          bottomBtn.className = 'month-pill active';
+          bottomBtn.textContent = `↓ 맨 아래 (#${data.slots.length})`;
+          bottomBtn.addEventListener('click', () => {
+            const target = document.getElementById('add-slot-btn');
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
+          jumpEl.appendChild(bottomBtn);
+
+          for (let start = 0; start < data.slots.length; start += 10) {
+            const end = Math.min(start + 10, data.slots.length);
+            const jb = document.createElement('button');
+            jb.type = 'button';
+            jb.className = 'month-pill';
+            jb.textContent = `${start + 1}~${end}`;
+            jb.addEventListener('click', () => {
+              const target = document.getElementById(`slot-card-${start}`);
+              if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+            jumpEl.appendChild(jb);
+          }
+        }
+
         data.slots.forEach((slot, idx) => {
           const calc = calcSlot(slot, info.isHoliday, fuelPrices);
           if (calc.filled) {
@@ -1847,6 +1882,7 @@
           }
 
           const card = document.createElement('div');
+          card.id = `slot-card-${idx}`;
           card.className = 'slot' + (calc.filled ? ' filled' : '');
 
           const head = document.createElement('div');
@@ -2629,6 +2665,31 @@
         saveDay(currentDate, latest);
         renderDaily();
         showToast(`출동 칸 5개를 추가했습니다. (총 ${latest.slots.length}칸)`);
+      });
+
+      document.getElementById('remove-slot-btn').addEventListener('click', () => {
+        const latest = loadDay(currentDate);
+        if (latest.slots.length <= 1) {
+          showToast('최소 1칸은 남겨 두셔야 합니다.');
+          return;
+        }
+        const last = latest.slots[latest.slots.length - 1];
+        if (last && last.type) {
+          showToast(`마지막 #${latest.slots.length} 칸에 기록이 있습니다. 먼저 '지우기'로 비워 주세요.`);
+          const target = document.getElementById(`slot-card-${latest.slots.length - 1}`);
+          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+        latest.slots.pop();
+        latest.count = latest.slots.length;
+        saveDay(currentDate, latest);
+        renderDaily();
+        showToast(`마지막 칸을 지웠습니다. (총 ${latest.slots.length}칸)`);
+      });
+
+      document.getElementById('scroll-top-btn').addEventListener('click', () => {
+        const topEl = document.getElementById('slot-jump-bar') || document.body;
+        topEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
 
       // Calendar events
