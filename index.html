@@ -969,8 +969,8 @@
             <div class="stat-val neg" id="cal-maint-sum">0원</div>
           </div>
           <div class="stat-box">
-            <div class="stat-label">순수익</div>
-            <div class="stat-val pos" id="cal-net-sum">0원</div>
+            <div class="stat-label">지출 합계(별도)</div>
+            <div class="stat-val neg" id="cal-net-sum">0원</div>
           </div>
         </div>
       </div>
@@ -1061,7 +1061,7 @@
       <div class="card hero-card" style="margin-top: 12px;">
         <div class="hero-top">
           <div>
-            <div class="hero-caption">한 달 순수익 (실수령 − 지출)</div>
+            <div class="hero-caption">한 달 출동 총액 (수수료 전 · 지출 별도)</div>
             <div class="hero-amount"><span id="month-net">0</span><span class="hero-unit">원</span></div>
           </div>
           <div class="hero-count" id="month-count">0건</div>
@@ -1072,16 +1072,16 @@
         </div>
         <div class="stats-grid three">
           <div class="stat-box">
-            <div class="stat-label">출동 총액(수수료 전)</div>
-            <div class="stat-val pos" id="month-total">0원</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">기름값</div>
+            <div class="stat-label">기름값(별도)</div>
             <div class="stat-val neg" id="month-fuel-exp">0원</div>
           </div>
           <div class="stat-box">
-            <div class="stat-label">정비·수리</div>
+            <div class="stat-label">정비·수리(별도)</div>
             <div class="stat-val neg" id="month-maint-exp">0원</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">차량 지출 합계</div>
+            <div class="stat-val neg" id="month-total">0원</div>
           </div>
         </div>
         <div class="stats-grid">
@@ -2066,8 +2066,8 @@
         document.getElementById('cal-fuel-sum').textContent = `${won(md.fuelSpendTotal)}원`;
         document.getElementById('cal-maint-sum').textContent = `${won(md.maintTotal)}원`;
         const netEl = document.getElementById('cal-net-sum');
-        netEl.textContent = `${won(md.net)}원`;
-        netEl.className = 'stat-val ' + (md.net < 0 ? 'neg' : 'pos');
+        netEl.textContent = `${won(md.totalExpense)}원`;
+        netEl.className = 'stat-val neg';
 
         const firstDay = new Date(y, m - 1, 1).getDay();
         const daysInMonth = new Date(y, m, 0).getDate();
@@ -2243,10 +2243,10 @@
 
         const md = gatherMonthData(currentMonth);
         document.getElementById('month-days-badge').textContent = `${md.activeDays}일 기록`;
-        document.getElementById('month-net').textContent = won(md.net);
+        document.getElementById('month-net').textContent = won(md.revenue);
         document.getElementById('month-after-fee').textContent = `${won(md.takeHome)}원`;
         document.getElementById('month-count').textContent = `${md.totalCount}건`;
-        document.getElementById('month-total').textContent = `${won(md.revenue)}원`;
+        document.getElementById('month-total').textContent = `${won(md.totalExpense)}원`;
         document.getElementById('month-fuel-exp').textContent = `${won(md.fuelSpendTotal)}원`;
         document.getElementById('month-maint-exp').textContent = `${won(md.maintTotal)}원`;
         document.getElementById('month-base').textContent = `${won(md.totalBase)}원`;
