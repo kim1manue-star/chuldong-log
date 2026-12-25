@@ -915,11 +915,11 @@
       <div class="slots-list" id="slots-list"></div>
 
       <div class="btn-row" style="margin-top: 12px;">
-        <button class="btn" id="add-slot-btn" type="button">+ 출동 추가</button>
+        <button class="btn" id="add-slot-btn" type="button">+ 1칸</button>
         <button class="btn secondary" id="add-five-btn" type="button">+ 5칸 추가</button>
+        <button class="btn secondary" id="add-ten-btn" type="button">+ 10칸 추가</button>
       </div>
       <div class="btn-row" style="margin-top: 8px;">
-        <button class="btn secondary" id="remove-slot-btn" type="button" style="color:var(--red);">− 마지막 칸 지우기</button>
         <button class="btn secondary" id="scroll-top-btn" type="button">↑ 맨 위로</button>
       </div>
 
@@ -1897,6 +1897,7 @@
                 ${calc.filled ? `<span class="slot-net">실수령 ${won(slotNet)}원</span>` : ''}
               </div>
               ${calc.filled ? `<button class="clear-btn" data-clear="${idx}" type="button">지우기</button>` : ''}
+              ${data.slots.length > 1 ? `<button class="clear-btn danger" data-remove-slot="${idx}" type="button">칸 삭제</button>` : ''}
             </div>
           `;
           card.appendChild(head);
@@ -2181,6 +2182,22 @@
             latest.slots[idx] = getDefaultSlot(idx, info.isHoliday, currentDate);
             saveDay(currentDate, latest);
             renderDaily();
+          });
+        });
+
+        listEl.querySelectorAll('[data-remove-slot]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-remove-slot'));
+            const latest = loadDay(currentDate);
+            if (latest.slots.length <= 1) {
+              showToast('최소 1칸은 남겨 두셔야 합니다.');
+              return;
+            }
+            latest.slots.splice(idx, 1);
+            latest.count = latest.slots.length;
+            saveDay(currentDate, latest);
+            renderDaily();
+            showToast(`출동 #${idx + 1} 칸을 삭제했습니다. (총 ${latest.slots.length}칸)`);
           });
         });
 
@@ -2667,24 +2684,14 @@
         showToast(`출동 칸 5개를 추가했습니다. (총 ${latest.slots.length}칸)`);
       });
 
-      document.getElementById('remove-slot-btn').addEventListener('click', () => {
+      document.getElementById('add-ten-btn').addEventListener('click', () => {
+        const info = getDayInfo(currentDate);
         const latest = loadDay(currentDate);
-        if (latest.slots.length <= 1) {
-          showToast('최소 1칸은 남겨 두셔야 합니다.');
-          return;
-        }
-        const last = latest.slots[latest.slots.length - 1];
-        if (last && last.type) {
-          showToast(`마지막 #${latest.slots.length} 칸에 기록이 있습니다. 먼저 '지우기'로 비워 주세요.`);
-          const target = document.getElementById(`slot-card-${latest.slots.length - 1}`);
-          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          return;
-        }
-        latest.slots.pop();
+        for (let i = 0; i < 10; i++) latest.slots.push(getDefaultSlot(latest.slots.length, info.isHoliday, currentDate));
         latest.count = latest.slots.length;
         saveDay(currentDate, latest);
         renderDaily();
-        showToast(`마지막 칸을 지웠습니다. (총 ${latest.slots.length}칸)`);
+        showToast(`출동 칸 10개를 추가했습니다. (총 ${latest.slots.length}칸)`);
       });
 
       document.getElementById('scroll-top-btn').addEventListener('click', () => {
